@@ -5,7 +5,9 @@ namespace WpConnectMcp\Security;
 use WP_Application_Passwords;
 use WpConnectMcp\Abilities\CreateCategory;
 use WpConnectMcp\Abilities\CreatePost;
+use WpConnectMcp\Abilities\CreateTranslation;
 use WpConnectMcp\Abilities\GetCurrentUser;
+use WpConnectMcp\Abilities\GetLanguages;
 use WpConnectMcp\Abilities\GetPost;
 use WpConnectMcp\Abilities\GetPublished;
 use WpConnectMcp\Abilities\GetTemplateStatus;
@@ -41,13 +43,14 @@ final class Grants
     public const PACKAGES = [
         'posts-lectura' => [
             'label' => 'Leer',
-            'description' => 'Listar y leer sus entradas, categorías, usuario conectado y plantillas del blog.',
+            'description' => 'Listar y leer sus entradas, categorías, usuario conectado, plantillas del blog e idiomas del sitio.',
             'abilities' => [
                 ListPosts::NAME,
                 ListCategories::NAME,
                 GetPost::NAME,
                 GetCurrentUser::NAME,
                 GetTemplateStatus::NAME,
+                GetLanguages::NAME,
             ],
         ],
         'posts-escritura' => [
@@ -89,6 +92,13 @@ final class Grants
             'description' => 'Listar las plantillas guardadas de Elementor publicadas (sección, contenedor o página) e insertarlas en sus entradas con [elementor-template id="N"], por ejemplo un CTA. Sin este paquete, el contenido no puede añadir ese shortcode.',
             'abilities' => [
                 ListTemplates::NAME,
+            ],
+        ],
+        'traducciones-escritura' => [
+            'label' => 'Traducciones',
+            'description' => 'Solo con WPML: crear la traducción de sus entradas en otro idioma del sitio, conectada con el original y con el texto que envía el agente, sin traducción automática ni créditos. Después se editan como sus demás entradas.',
+            'abilities' => [
+                CreateTranslation::NAME,
             ],
         ],
     ];

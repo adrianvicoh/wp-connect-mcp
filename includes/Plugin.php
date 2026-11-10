@@ -8,10 +8,12 @@ use WP\MCP\Infrastructure\Observability\NullMcpObservabilityHandler;
 use WP\MCP\Transport\HttpTransport;
 use WpConnectMcp\Abilities\CreateCategory;
 use WpConnectMcp\Abilities\CreatePost;
+use WpConnectMcp\Abilities\CreateTranslation;
 use WpConnectMcp\Admin\ConnectPage;
 use WpConnectMcp\Admin\GrantsPage;
 use WpConnectMcp\Abilities\GetPost;
 use WpConnectMcp\Abilities\GetCurrentUser;
+use WpConnectMcp\Abilities\GetLanguages;
 use WpConnectMcp\Abilities\GetPublished;
 use WpConnectMcp\Abilities\GetTemplateStatus;
 use WpConnectMcp\Abilities\ListCategories;
@@ -59,6 +61,8 @@ final class Plugin
         ListPublishedPosts::class,
         GetPublished::class,
         ListTemplates::class,
+        GetLanguages::class,
+        CreateTranslation::class,
     ];
 
     public static function boot(): void
@@ -106,7 +110,7 @@ final class Plugin
             self::ROUTE_NAMESPACE,
             self::ROUTE,
             'WP Connect MCP',
-            'Leer entradas y categorías; crear, editar, programar, publicar, subir imágenes y enviar a la papelera solo contenido propio. Según los permisos del usuario, también crear categorías, leer las páginas y entradas publicadas del sitio (para el enlazado, leer primero el esquema con get-published y el contenido solo si hace falta) e insertar plantillas guardadas de Elementor de list-templates. Para cambiar unos fragmentos de una entrada (por ejemplo, añadir enlaces), usar replace de update-post en lugar de reenviar el contenido entero. Para programar varias entradas, usar schedule-posts en una sola llamada y no lanzar muchas llamadas en paralelo: el cortafuegos del sitio puede bloquear la IP.',
+            'Leer entradas y categorías; crear, editar, programar, publicar, subir imágenes y enviar a la papelera solo contenido propio. Según los permisos del usuario, también crear categorías, leer las páginas y entradas publicadas del sitio (para el enlazado, leer primero el esquema con get-published y el contenido solo si hace falta) e insertar plantillas guardadas de Elementor de list-templates. Con WPML, get-languages da los idiomas, las lecturas aceptan lang y create-translation crea la traducción de una entrada propia conectada con su original, con el texto ya traducido por el agente y sin traducción automática. Para cambiar unos fragmentos de una entrada (por ejemplo, añadir enlaces), usar replace de update-post en lugar de reenviar el contenido entero. Para programar varias entradas, usar schedule-posts en una sola llamada y no lanzar muchas llamadas en paralelo: el cortafuegos del sitio puede bloquear la IP.',
             'v' . WP_CONNECT_MCP_VERSION,
             [HttpTransport::class],
             ErrorLogMcpErrorHandler::class,

@@ -21,7 +21,7 @@ final class UpdatePost
     {
         wp_register_ability(self::NAME, Guard::protect(self::NAME, [
             'label' => 'Editar entrada',
-            'description' => 'Modifica solo los campos indicados de una entrada (post) creada por este usuario. Puede pasarla a borrador, pendiente, programada o publicada (si el usuario puede publicar). Publicar una programada la publica ahora. Para cambiar solo unos fragmentos del contenido (por ejemplo, añadir enlaces), usar replace en lugar de reenviar content. Para programar varias entradas, usar schedule-posts.',
+            'description' => 'Modifica solo los campos indicados de una entrada (post) creada por este usuario. Puede pasarla a borrador, pendiente, programada o publicada (si el usuario puede publicar). Publicar una programada la publica ahora. Para cambiar solo unos fragmentos del contenido (por ejemplo, añadir enlaces), usar replace en lugar de reenviar content. Para programar varias entradas, usar schedule-posts. Sirve también para las traducciones propias creadas con create-translation.',
             'category' => Plugin::CATEGORY,
             'input_schema' => [
                 'type' => 'object',

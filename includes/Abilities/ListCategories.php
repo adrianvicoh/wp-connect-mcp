@@ -5,6 +5,7 @@ namespace WpConnectMcp\Abilities;
 use WP_Error;
 use WpConnectMcp\Plugin;
 use WpConnectMcp\Security\Guard;
+use WpConnectMcp\Support\Languages;
 
 defined('ABSPATH') || exit;
 
@@ -26,6 +27,7 @@ final class ListCategories
                     'search' => ['type' => 'string', 'description' => 'Texto a buscar en el nombre.'],
                     'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_PER_PAGE, 'description' => 'Resultados por página (por defecto 100).'],
                     'page' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Página (por defecto 1).'],
+                    'lang' => Languages::langSchema(),
                 ],
                 'additionalProperties' => false,
             ],
@@ -40,7 +42,7 @@ final class ListCategories
                         'parent' => ['type' => 'integer'],
                         'count' => ['type' => 'integer'],
                         'link' => ['type' => 'string'],
-                    ],
+                    ] + Languages::outputSchema(),
                     'required' => ['id', 'name', 'slug', 'parent', 'count', 'link'],
                 ],
             ],
@@ -62,6 +64,11 @@ final class ListCategories
     public static function execute($input = null)
     {
         $input = (array) $input;
+        $lang = Languages::langFilter($input);
+        if (is_wp_error($lang)) {
+            return $lang;
+        }
+
         $perPage = min(self::MAX_PER_PAGE, max(1, (int) ($input['per_page'] ?? self::MAX_PER_PAGE)));
         $page = max(1, (int) ($input['page'] ?? 1));
         $args = [
@@ -77,7 +84,9 @@ final class ListCategories
             $args['search'] = sanitize_text_field((string) $input['search']);
         }
 
-        $terms = get_terms($args);
+        $terms = Languages::run($lang, static function () use ($args) {
+            return get_terms($args);
+        });
         if (is_wp_error($terms)) {
             return $terms;
         }
@@ -85,14 +94,14 @@ final class ListCategories
         return array_map(static function ($term): array {
             $link = get_category_link($term->term_id);
 
-            return [
+            return Languages::decorateCategory([
                 'id' => (int) $term->term_id,
                 'name' => $term->name,
                 'slug' => $term->slug,
                 'parent' => (int) $term->parent,
                 'count' => (int) $term->count,
                 'link' => is_wp_error($link) ? '' : (string) $link,
-            ];
+            ], (int) $term->term_id);
         }, $terms);
     }
 }

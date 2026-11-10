@@ -4,6 +4,13 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
+- **Versión 0.4.8 (10/11/2026, commit en `main` sin tag ni push, sin subir al sitio; zip `wp-connect-mcp-0.4.8.zip` en la raíz; numerada 0.4.8 a petición de Adrián):** puntos 24 a 28 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (peticiones de marketing del 10/11/2026: traducir los posts con WPML sin créditos de traducción automática; ese repositorio solo se ha leído). Dieciocho herramientas y siete paquetes:
+  - `get-languages` (punto 24, paquete *Leer*): plugin de idiomas, idiomas activos, editor de traducción de WPML, traducción automática y si el usuario puede traducir;
+  - `create-translation` (punto 25, paquete nuevo *Traducciones*): traducción de una entrada propia, conectada con el original (`wpml_set_element_language_details`) y marcada como manual (meta `_wpml_post_translation_editor_native` en el original y, si hay fila en `icl_translation_status`, completa y sin actualización pendiente); se edita después con `update-post`;
+  - `lang`, `language` y `translations` en las lecturas (punto 26), con `Support/Languages.php`, que lee `icl_translations` y cambia de idioma con `wpml_switch_language`;
+  - `create-category` con `language` y `source_id` (punto 27) y `update-media` con `language` (punto 28).
+
+  Probada fuera de WordPress con WPML simulado (67 de 67). **Nada probado con un WPML real**: los nombres de los hooks y de la meta del editor nativo salen de la documentación y del código de WPML conocidos, y hay que confirmar en un sitio con WPML que la traducción no queda como «necesita actualización» ni se envía a traducción automática. El informe de seguridad (local y artifact) sigue en la 0.4.7.
 - **Versión 0.4.7 (06/11/2026, commit `fce3136` en `main`, sin tag ni push, sin subir al sitio; zip `wp-connect-mcp-0.4.7.zip` en la raíz):** actualizado `automattic/jetpack-autoloader` de `v6.0.2` a `v6.0.3`, regenerados los autoloaders versionados de `vendor/` y actualizados `composer.lock` y el informe de seguridad. `wordpress/mcp-adapter` sigue en `v0.7.1` y `wordpress/php-mcp-schema` en `v0.2.0`; `composer audit` no encuentra vulnerabilidades ni paquetes abandonados. PHP y el ZIP instalable validados.
 - **Versión 0.4.6 (06/11/2026, commit en `main` sin tag ni push, sin subir al sitio; zip `wp-connect-mcp-0.4.6.zip` en la raíz del repositorio):** numerada 0.4.6 a petición de Adrián. puntos pendientes 19 a 23 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído; ese repositorio no se ha modificado). Dieciséis herramientas y seis paquetes:
   - `update-post` con `replace` (punto 19): sustituciones `{search, replace}` sobre el contenido guardado, cada una exactamente una vez, todo o nada;
@@ -76,6 +83,10 @@ Agrupa la lista de abajo y los planes de [docs/ALTERNATIVAS.md](docs/ALTERNATIVA
 
 ### Lista completa
 
+- [ ] Probar la 0.4.8 en un sitio de pruebas **con WPML** (el sitio de pruebas habitual no lo tiene, comprobar antes) y el paquete *Traducciones*, con la lista de comprobación del README: `get-languages`, `lang` y `translations`, `create-translation` (conectada, sin trabajo de traducción ni créditos, con el lápiz y sin «necesita actualización», también tras editar el original), repetida, categoría de otro idioma, `create-category` traducida y `update-media` con `language` (WPML Media Translation). Si la meta `_wpml_post_translation_editor_native` o la tabla `icl_translation_status` no se comportan como se espera, corregir `Support/Languages::markManual()`.
+- [x] Commit de la 0.4.8 en `main` (sin tag ni push) y zip `wp-connect-mcp-0.4.8.zip` en la raíz del repositorio, borrando el de la 0.4.7. Hecho el 10/11/2026, a petición de Adrián, que pidió numerarla 0.4.8 en lugar de 0.5.0.
+- [ ] Actualizar [docs/INFORME-SEGURIDAD.md](docs/INFORME-SEGURIDAD.md) y su artifact con la 0.4.8 (paquete *Traducciones*, escrituras en tablas de WPML) tras probarla.
+- [ ] Avisar a quien mantiene `post-create-wwwarcelona` de que los puntos 24 a 28 están hechos en la 0.4.8 (sin probar con WPML), para que `traduccion-posts` y `subida-posts` usen `create-translation` si existe y dejen la tarea manual como alternativa.
 - [x] Commit de la 0.4.6 en `main` (sin tag ni push) y zip `wp-connect-mcp-0.4.6.zip` en la raíz del repositorio, borrando el de la 0.4.5. Hecho el 06/11/2026, a petición de Adrián.
 - [ ] Subir la 0.4.7 al sitio de pruebas: actualización de `vendor/` y los ficheros de la 0.4.6 (`includes/Abilities/ListTemplates.php`, `UpdateMedia.php`, `includes/Support/ContentReplace.php` y `SavedTemplates.php`, además de los cambios indicados allí). Dar a `test` el paquete *Plantillas de Elementor* y probar con la lista de comprobación del README:
   - `replace`: cambia solo el fragmento y `content_hash` coincide con la copia local cambiada; repetida o inexistente, error con su número y sin cambios;
@@ -252,6 +263,8 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 | Fecha | Decisión | Motivo |
 |---|---|---|
+| 10/11/2026 | Puntos 24 a 28 de los requisitos de `post-create-wwwarcelona` en la 0.4.8 (numeración pedida por Adrián en lugar de 0.5.0), con commit y zip, sin tag. Traducciones solo con WPML (Polylang solo se detecta en `get-languages`). `get-languages` en *Leer*; `create-translation` en un paquete nuevo, *Traducciones*; la categoría traducida y el alt por idioma, en sus paquetes de siempre. `lang` sin enviar mantiene el comportamiento anterior. Sin `update-translation`: la traducción es una entrada propia y se edita con `update-post` | Pedido por Adrián («aplicar nuevos requisitos»). Es lo que piden los requisitos (WPML en los sitios de clientes), con el mínimo de herramientas nuevas y sin ampliar lo que un paquete existente puede escribir |
+| 10/11/2026 | Leer los grupos de traducción directamente de `icl_translations` y escribir solo con acciones de WPML; marcar la traducción como manual con la meta del editor nativo en el original y, si existe, la fila de `icl_translation_status` | Los filtros de lectura de WPML pueden omitir borradores según el estado y el contexto, y hace falta verlos para no crear una segunda versión del mismo idioma. WPML no tiene una acción pública para «traducción manual completa». Pendiente de confirmar en un sitio con WPML |
 | 06/11/2026 | Puntos 19 a 23 de los requisitos de `post-create-wwwarcelona` en la versión 0.4.6 (numeración pedida por Adrián en lugar de 0.5.0), con commit y zip, sin tag. El 7, el 12 y el 14 no se tocan | Pedido por Adrián («aplicar» el documento). El 7 espera a marketing, el 12 es una decisión del otro plugin y el 14 no se puede hacer en el servidor |
 | 06/11/2026 | `replace` con claves `search` y `replace` (el documento proponía `buscar`/`reemplazar`), aplicado en orden sobre el contenido guardado, cada búsqueda exactamente una vez y todo o nada; no se admite con `content` | Los demás campos del esquema están en inglés. Exigir una sola aparición evita cambiar el sitio equivocado; en orden permite encadenar sustituciones |
 | 06/11/2026 | Plantillas: opción 1 del punto 21 (shortcode `[elementor-template id="N"]` en un bloque de shortcode), controlada por un paquete nuevo, *Plantillas de Elementor*, que incluye `list-templates`. Solo plantillas publicadas, sin contraseña, de sección, contenedor o página, y solo el atributo `id`. Los shortcodes que ya estaban no se revalidan | La opción más simple: `wp_kses_post` conserva los comentarios de bloque y el texto del shortcode, y no hace falta tocar `_elementor_data`. El paquete separa quién puede mostrar plantillas (con formularios) de quien solo escribe. Revalidar los existentes haría fallar cualquier cambio si una plantilla se despublica después. Los demás shortcodes siguen como en el editor de WordPress |
@@ -307,6 +320,14 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 | 26/10/2026 | Las entradas publicadas se pueden editar, pero no cambiar su estado ni su fecha | Decisión provisional, pendiente de revisar |
 
 ## Historial
+
+### 10/11/2026 (0.4.8)
+
+- Leídos los requisitos nuevos de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (puntos 24 a 28, traducciones con WPML); no se ha modificado nada fuera de este repositorio.
+- Nuevos `includes/Support/Languages.php`, `includes/Abilities/GetLanguages.php` y `includes/Abilities/CreateTranslation.php`; `lang`, `language` y `translations` en las lecturas; `language` en `create-category` y `update-media`; paquete *Traducciones* y límite de 30 por hora para `create-translation`. Versión 0.4.8.
+- Numerada 0.4.8 (no 0.5.0) a petición de Adrián; commit en `main` y zip generado desde él, borrando el de la 0.4.7.
+- `php -l` de todos los ficheros, `composer dump-autoload` (sin cambios en `vendor/`) y simulación con WPML falso: 67 de 67.
+- README, CHANGELOG y ALTERNATIVAS actualizados. Pendiente: probar con WPML real y el informe de seguridad.
 
 ### 06/11/2026 (0.4.7)
 

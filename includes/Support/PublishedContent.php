@@ -21,9 +21,10 @@ final class PublishedContent
     /**
      * @param array<string, mixed> $input
      * @param array<string, mixed> $extra Argumentos adicionales de WP_Query.
+     * @param string|null $lang Idioma de WPML (Languages::langFilter()); null, sin filtro.
      * @return array{items: list<WP_Post>, total: int, total_pages: int}
      */
-    public static function query(string $type, array $input, array $extra = []): array
+    public static function query(string $type, array $input, array $extra = [], ?string $lang = null): array
     {
         $args = [
             'post_type' => $type,
@@ -41,7 +42,9 @@ final class PublishedContent
             $args['s'] = sanitize_text_field((string) $input['search']);
         }
 
-        $query = new WP_Query($args);
+        $query = Languages::run($lang, static function () use ($args): WP_Query {
+            return new WP_Query($args);
+        });
 
         return [
             'items' => array_values(array_filter($query->posts, [self::class, 'isPublic'])),

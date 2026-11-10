@@ -7,6 +7,7 @@ use WP\MCP\Domain\Utils\McpNameSanitizer;
 use WP_Error;
 use WpConnectMcp\Abilities\CreateCategory;
 use WpConnectMcp\Abilities\CreatePost;
+use WpConnectMcp\Abilities\CreateTranslation;
 use WpConnectMcp\Abilities\SchedulePosts;
 use WpConnectMcp\Abilities\TrashPost;
 use WpConnectMcp\Abilities\UpdateMedia;
@@ -28,6 +29,7 @@ final class Guard
      */
     private const RATE_LIMITS = [
         CreatePost::NAME => 30,
+        CreateTranslation::NAME => 30,
         UpdatePost::NAME => 120,
         SchedulePosts::NAME => 120,
         UploadMedia::NAME => 60,

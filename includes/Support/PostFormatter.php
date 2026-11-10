@@ -13,7 +13,7 @@ final class PostFormatter
      */
     public static function summary(WP_Post $post): array
     {
-        return [
+        return Languages::decoratePost([
             'id' => $post->ID,
             'title' => $post->post_title,
             'status' => $post->post_status,
@@ -22,7 +22,7 @@ final class PostFormatter
             'link' => (string) get_permalink($post),
             'edit_link' => (string) get_edit_post_link($post, 'raw'),
             'categories' => array_map('intval', wp_get_post_categories($post->ID, ['fields' => 'ids'])),
-        ];
+        ], $post, [Languages::class, 'editableOrPublished']);
     }
 
     /**
@@ -83,7 +83,7 @@ final class PostFormatter
                 'link' => ['type' => 'string'],
                 'edit_link' => ['type' => 'string'],
                 'categories' => ['type' => 'array', 'items' => ['type' => 'integer']],
-            ],
+            ] + Languages::outputSchema(),
             'required' => ['id', 'title', 'status'],
         ];
     }

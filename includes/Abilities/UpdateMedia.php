@@ -6,6 +6,7 @@ use WP_Error;
 use WP_Post;
 use WpConnectMcp\Plugin;
 use WpConnectMcp\Security\Guard;
+use WpConnectMcp\Support\Languages;
 
 defined('ABSPATH') || exit;
 
@@ -17,7 +18,7 @@ final class UpdateMedia
     {
         wp_register_ability(self::NAME, Guard::protect(self::NAME, [
             'label' => 'Editar imagen',
-            'description' => 'Cambia el texto alternativo y el título de una imagen subida por este usuario. No cambia el archivo.',
+            'description' => 'Cambia el texto alternativo y el título de una imagen subida por este usuario. No cambia el archivo. Con WPML y language, cambia los de la versión de la imagen en ese idioma (WPML Media Translation).',
             'category' => Plugin::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
@@ -25,6 +26,7 @@ final class UpdateMedia
                     'id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'ID de la imagen (el que devuelve upload-media).'],
                     'alt' => ['type' => 'string', 'description' => 'Texto alternativo nuevo (vacío lo quita).'],
                     'title' => ['type' => 'string', 'description' => 'Título nuevo del medio.'],
+                    'language' => ['type' => 'string', 'minLength' => 1, 'description' => 'Solo con WPML: idioma de la versión de la imagen que se cambia (ver get-languages). Sin enviar, la propia imagen del ID.'],
                 ],
                 'required' => ['id'],
                 'additionalProperties' => false,
@@ -37,7 +39,7 @@ final class UpdateMedia
                     'filename' => ['type' => 'string'],
                     'alt' => ['type' => 'string'],
                     'title' => ['type' => 'string'],
-                ],
+                ] + Languages::outputSchema(),
                 'required' => ['id', 'url', 'filename', 'alt', 'title'],
             ],
             'execute_callback' => [self::class, 'execute'],
@@ -80,6 +82,13 @@ final class UpdateMedia
             return new WP_Error('wp_connect_mcp_nothing_to_update', 'No se ha indicado ningún campo que cambiar (alt o title).', ['status' => 400]);
         }
 
+        if (array_key_exists('language', $input)) {
+            $attachment = self::inLanguage($attachment, (string) $input['language']);
+            if (is_wp_error($attachment)) {
+                return $attachment;
+            }
+        }
+
         if (array_key_exists('title', $input)) {
             $result = wp_update_post(wp_slash([
                 'ID' => $attachment->ID,
@@ -94,13 +103,63 @@ final class UpdateMedia
             update_post_meta($attachment->ID, '_wp_attachment_image_alt', sanitize_text_field((string) $input['alt']));
         }
 
-        return [
+        return Languages::decoratePost([
             'id' => $attachment->ID,
             'url' => (string) wp_get_attachment_url($attachment->ID),
             'filename' => wp_basename((string) get_attached_file($attachment->ID)),
             'alt' => (string) get_post_meta($attachment->ID, '_wp_attachment_image_alt', true),
             'title' => (string) get_the_title($attachment->ID),
-        ];
+        ], $attachment, static function (WP_Post $post): bool {
+            return current_user_can('edit_post', $post->ID);
+        });
+    }
+
+    /**
+     * Versión en ese idioma de una imagen propia (WPML Media Translation crea una por idioma, conectadas).
+     *
+     * @return WP_Post|WP_Error
+     */
+    private static function inLanguage(WP_Post $attachment, string $language)
+    {
+        if (!Languages::wpml()) {
+            return new WP_Error('wp_connect_mcp_no_wpml', 'Este sitio no tiene WPML activo: quita language.', ['status' => 409]);
+        }
+
+        if (!Languages::isActive($language)) {
+            return Languages::inactiveLanguage($language);
+        }
+
+        $group = Languages::group($attachment->ID, Languages::postType('attachment'));
+        if (!$group) {
+            return new WP_Error(
+                'wp_connect_mcp_media_not_translated',
+                'Esta imagen no tiene idioma en WPML: en este sitio las imágenes no se traducen (WPML Media Translation) o aún no se ha procesado.',
+                ['status' => 409]
+            );
+        }
+
+        if ($language === $group['language']) {
+            return $attachment;
+        }
+
+        $translated = isset($group['items'][$language]) ? get_post($group['items'][$language]['id']) : null;
+        if (!$translated instanceof WP_Post || 'attachment' !== $translated->post_type) {
+            return new WP_Error(
+                'wp_connect_mcp_media_translation_missing',
+                sprintf('La imagen %d no tiene versión en "%s". WPML Media Translation la crea al traducir la entrada que la usa, o desde WPML → Traducción de medios.', $attachment->ID, $language),
+                ['status' => 404]
+            );
+        }
+
+        if (!current_user_can('edit_post', $translated->ID)) {
+            return new WP_Error(
+                'wp_connect_mcp_cannot_edit_media',
+                sprintf('Este usuario no puede editar la versión en "%s" de la imagen (ID %d). Cámbiala desde WPML → Traducción de medios.', $language, $translated->ID),
+                ['status' => 403]
+            );
+        }
+
+        return $translated;
     }
 
     /**

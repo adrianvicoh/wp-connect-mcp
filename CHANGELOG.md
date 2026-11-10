@@ -2,6 +2,17 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.4.8 (sin publicar)
+
+Puntos 24 a 28 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (peticiones de marketing del 10/11/2026: traducciones con WPML sin créditos de traducción automática). Probada fuera de WordPress con WPML simulado; falta probarla en un sitio con WPML.
+
+- **Nueva herramienta `get-languages`** (paquete *Leer*, ampliado): plugin de idiomas (`wpml`, `polylang` o `none`) y su versión, idiomas activos con el de por defecto, editor de traducción de WPML (`ate`, `classic` o `wordpress`), si «Traducir todo automáticamente» está activo y si el usuario puede crear traducciones. Solo lectura.
+- **Nueva herramienta `create-translation`** (paquete nuevo *Traducciones*, `traducciones-escritura`; límite de 30 por hora): crea la traducción de una entrada propia en otro idioma activo con los mismos campos que `create-post`, la conecta con el original en WPML y la marca como traducción manual completa. No crea trabajos de traducción ni gasta créditos. Una por idioma: si ya existe, error con su ID; se cambia con `update-post` (también `replace`). Las categorías deben ser del idioma de la traducción.
+- **Idioma en las lecturas:** con WPML, `list-posts`, `list-categories`, `list-pages`, `list-published-posts` y `list-templates` aceptan `lang` (código o `all`; sin él, como antes), y las entradas, páginas, categorías y plantillas devueltas (también por `get-post`, `get-published`, `create-post`, `update-post` y `schedule-posts`) llevan `language` y `translations` (solo las versiones que el usuario puede ver). Sin WPML no cambia nada, salvo que `lang` da error.
+- **`create-category` con `language` y `source_id`:** crea la traducción de una categoría, conectada con la original (mismo paquete *Categorías y etiquetas*). Si ya existe en ese idioma, la devuelve con `created: false`.
+- **`update-media` con `language`:** cambia el `alt` y el título de la versión de una imagen propia en ese idioma (WPML Media Translation).
+- El paquete *Traducciones* no se da a nadie automáticamente; quien tiene *Leer* recibe `get-languages`.
+
 ## 0.4.7 (sin publicar)
 
 - Actualiza `automattic/jetpack-autoloader` de `v6.0.2` a `v6.0.3` y regenera los autoloaders versionados de `vendor/`.

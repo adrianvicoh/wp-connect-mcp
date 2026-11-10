@@ -5,6 +5,7 @@ namespace WpConnectMcp\Abilities;
 use WP_Query;
 use WpConnectMcp\Plugin;
 use WpConnectMcp\Security\Guard;
+use WpConnectMcp\Support\Languages;
 use WpConnectMcp\Support\PostFormatter;
 
 defined('ABSPATH') || exit;
@@ -51,6 +52,7 @@ final class ListPosts
                         'minimum' => 1,
                         'description' => 'ID de categoría por la que filtrar.',
                     ],
+                    'lang' => Languages::langSchema(),
                 ],
                 'additionalProperties' => false,
             ],
@@ -82,11 +84,15 @@ final class ListPosts
 
     /**
      * @param array<string, mixed>|null $input
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\WP_Error
      */
-    public static function execute($input = null): array
+    public static function execute($input = null)
     {
         $input = (array) $input;
+        $lang = Languages::langFilter($input);
+        if (is_wp_error($lang)) {
+            return $lang;
+        }
 
         $args = [
             'post_type' => 'post',
@@ -110,7 +116,9 @@ final class ListPosts
             $args['author'] = get_current_user_id();
         }
 
-        $query = new WP_Query($args);
+        $query = Languages::run($lang, static function () use ($args): WP_Query {
+            return new WP_Query($args);
+        });
 
         return [
             'posts' => array_map([PostFormatter::class, 'summary'], $query->posts),

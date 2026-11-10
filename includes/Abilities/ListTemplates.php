@@ -6,6 +6,7 @@ use WP_Post;
 use WP_Query;
 use WpConnectMcp\Plugin;
 use WpConnectMcp\Security\Guard;
+use WpConnectMcp\Support\Languages;
 use WpConnectMcp\Support\SavedTemplates;
 
 defined('ABSPATH') || exit;
@@ -29,6 +30,7 @@ final class ListTemplates
                     'type' => ['type' => 'string', 'enum' => SavedTemplates::TYPES, 'description' => 'Solo plantillas de este tipo.'],
                     'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_PER_PAGE, 'description' => 'Resultados por página (por defecto 50).'],
                     'page' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Página (por defecto 1).'],
+                    'lang' => Languages::langSchema(),
                 ],
                 'additionalProperties' => false,
             ],
@@ -46,7 +48,7 @@ final class ListTemplates
                                 'type' => ['type' => 'string'],
                                 'modified' => ['type' => ['string', 'null']],
                                 'shortcode' => ['type' => 'string'],
-                            ],
+                            ] + Languages::outputSchema(),
                             'required' => ['id', 'title', 'type', 'shortcode'],
                         ],
                     ],
@@ -68,18 +70,23 @@ final class ListTemplates
 
     /**
      * @param array<string, mixed>|null $input
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\WP_Error
      */
-    public static function execute($input = null): array
+    public static function execute($input = null)
     {
         $input = (array) $input;
+        $lang = Languages::langFilter($input);
+        if (is_wp_error($lang)) {
+            return $lang;
+        }
+
         $types = isset($input['type']) && in_array($input['type'], SavedTemplates::TYPES, true)
             ? [$input['type']]
             : SavedTemplates::TYPES;
         $perPage = max(1, min(self::MAX_PER_PAGE, (int) ($input['per_page'] ?? 50)));
 
         // post_type directo: elementor_library no es público y WP_Query lo admite igual desde el servidor.
-        $query = new WP_Query([
+        $args = [
             'post_type' => SavedTemplates::POST_TYPE,
             'post_status' => 'publish',
             'has_password' => false,
@@ -93,20 +100,23 @@ final class ListTemplates
             'ignore_sticky_posts' => true,
             'no_found_rows' => false,
             'suppress_filters' => false,
-        ]);
+        ];
+        $query = Languages::run($lang, static function () use ($args): WP_Query {
+            return new WP_Query($args);
+        });
 
         return [
             'elementor_active' => defined('ELEMENTOR_VERSION') || did_action('elementor/loaded') > 0,
             'templates' => array_values(array_map(static function (WP_Post $post): array {
                 $modified = get_post_datetime($post, 'modified');
 
-                return [
+                return Languages::decoratePost([
                     'id' => $post->ID,
                     'title' => $post->post_title,
                     'type' => SavedTemplates::typeOf($post->ID),
                     'modified' => $modified ? $modified->format(DATE_ATOM) : null,
                     'shortcode' => SavedTemplates::shortcode($post->ID),
-                ];
+                ], $post, [Languages::class, 'published']);
             }, array_filter($query->posts, static function ($post): bool {
                 return $post instanceof WP_Post;
             }))),

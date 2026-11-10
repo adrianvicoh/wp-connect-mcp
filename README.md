@@ -22,6 +22,10 @@ Plugin de WordPress que expone un servidor MCP propio para que Claude u otros ag
 | `wp-connect-mcp-list-published-posts` | Lista las entradas publicadas de cualquier autor (id, título, URL, categorías y extracto), sin el contenido. |
 | `wp-connect-mcp-get-published` | Lee una entrada o página publicada: por defecto solo su esquema (encabezados, enlaces y palabras); el contenido, si se pide. |
 | `wp-connect-mcp-list-templates` | Lista las plantillas guardadas de Elementor publicadas (sección, contenedor o página) con su shortcode, para insertarlas en una entrada propia (por ejemplo, un CTA). |
+| `wp-connect-mcp-get-languages` | Indica el plugin de idiomas (WPML, Polylang o ninguno), los idiomas activos, el editor de traducción de WPML, si traduce automáticamente y si el usuario puede crear traducciones. |
+| `wp-connect-mcp-create-translation` | Solo con WPML: crea la traducción de una entrada propia en otro idioma, conectada con el original y marcada como traducción manual, con el texto que envía el agente y sin traducción automática ni créditos. |
+
+Con WPML, las herramientas que listan aceptan `lang` y las que devuelven entradas, páginas, categorías, plantillas o imágenes añaden su `language` y sus `translations` (ver «Idiomas (WPML)» más abajo).
 
 Cada tool es una ability de WordPress con el mismo nombre y `/` tras el prefijo `wp-connect-mcp` (`wp-connect-mcp/list-posts`, etc.), en la categoría `wp-connect-mcp`. Solo se exponen en el servidor `/wp-json/wp-connect-mcp/mcp`, y cada usuario solo ve y usa las de los **paquetes** que le haya dado un administrador (ver «Dar y quitar acceso»).
 
@@ -31,11 +35,12 @@ Para usar una herramienta hacen falta dos cosas: el **paquete** que la contiene,
 
 | Paquete | Herramientas |
 |---|---|
-| **Leer** (`posts-lectura`) | `list-posts`, `list-categories`, `get-post`, `get-current-user`, `get-template-status` |
+| **Leer** (`posts-lectura`) | `list-posts`, `list-categories`, `get-post`, `get-current-user`, `get-template-status`, `get-languages` |
 | **Escribir** (`posts-escritura`) | `create-post`, `update-post`, `schedule-posts`, `upload-media`, `update-media` |
 | **Papelera** (`posts-papelera`) | `trash-post` |
 | **Categorías y etiquetas** (`categorias-escritura`) | `create-category`. Además, con este paquete `create-post` y `update-post` pueden asignar etiquetas que aún no existen (se crean). |
 | **Leer el sitio** (`sitio-lectura`) | `list-pages`, `list-published-posts`, `get-published`: solo lo publicado, de cualquier autor (lo mismo que ve un visitante). Para el enlazado interno. |
+| **Traducciones** (`traducciones-escritura`) | `create-translation` (solo con WPML). La traducción creada es una entrada propia más: se edita, programa y envía a la papelera con las herramientas de *Escribir* y *Papelera*. |
 | **Plantillas de Elementor** (`plantillas-elementor`) | `list-templates`. Además, con este paquete `create-post` y `update-post` pueden añadir al contenido plantillas guardadas con `[elementor-template id="N"]` (solo las publicadas de tipo sección, contenedor o página). |
 
 Sin ningún paquete, el usuario no puede crear la conexión ni abrir sesión MCP (403). Con paquetes, `tools/list` solo muestra las herramientas de esos paquetes, y las demás dan `Permission denied`.
@@ -56,6 +61,8 @@ Sin ningún paquete, el usuario no puede crear la conexión ni abrir sesión MCP
 | `create-category` | `edit_posts` (y el paquete; no exige `manage_categories`) | Sí | Sí | Sí |
 | `list-pages`, `list-published-posts`, `get-published` | `edit_posts`; solo contenido publicado y sin contraseña | Sí | Sí | Sí |
 | `list-templates` | `edit_posts`; solo plantillas publicadas | Sí | Sí | Sí |
+| `get-languages` | `edit_posts` | Sí | Sí | Sí |
+| `create-translation` | Como `update-post` sobre el original (`edit_posts`, que sea suyo y `edit_post`); para programar o publicar la traducción, `publish_posts` | Solo de las suyas no publicadas, sin programar ni publicar | Solo de las suyas | Solo de las suyas |
 
 - Un **Suscriptor** no puede usar ninguna: todas dan `Permission denied`, sin revelar si un ID existe.
 - **Modificar y borrar, solo entradas propias**, también para Editores y Administradores. Leer y listar sí incluye las de otros cuando el rol lo permite.
@@ -67,8 +74,8 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
 
 | Tool | Campos |
 |---|---|
-| `list-posts` | `search` (texto en título y contenido), `status` (lista de `draft`, `pending`, `future`, `publish`; por defecto todos), `category` (ID), `per_page` (1–50, por defecto 20), `page`. Devuelve también `link` y `categories`; ordena por última modificación. |
-| `list-categories` | `search`, `per_page` (1–100, por defecto 100), `page`. |
+| `list-posts` | `search` (texto en título y contenido), `status` (lista de `draft`, `pending`, `future`, `publish`; por defecto todos), `category` (ID), `per_page` (1–50, por defecto 20), `page`, `lang`. Devuelve también `link` y `categories`; ordena por última modificación. |
+| `list-categories` | `search`, `per_page` (1–100, por defecto 100), `page`, `lang`. |
 | `get-post` | `id` (obligatorio). |
 | `get-current-user` | Sin campos. |
 | `get-template-status` | Sin campos. |
@@ -76,13 +83,15 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
 | `update-post` | `id` (obligatorio), cualquiera de los campos de `create-post` y `replace` (en lugar de `content`). Solo cambia los que se envían. |
 | `schedule-posts` | `posts` (obligatorio): lista de 1 a 20 `{id, scheduled_date}`, sin IDs repetidos. |
 | `upload-media` | `filename` y `data` (base64) obligatorios; `alt`, `title` y `post_id` opcionales. |
-| `update-media` | `id` (obligatorio), `alt` y `title` (al menos uno). |
+| `update-media` | `id` (obligatorio), `alt` y `title` (al menos uno), `language` (solo WPML: cambia la versión de la imagen en ese idioma). |
 | `trash-post` | `id` (obligatorio). |
-| `create-category` | `name` (obligatorio, máximo 200 caracteres), `slug`, `parent` (ID de una categoría existente). |
-| `list-pages` | `search`, `parent` (ID; 0 para las de primer nivel), `per_page` (1–100, por defecto 20), `page`. Ordena por orden de menú y título. |
-| `list-published-posts` | `search`, `category` (ID), `per_page` (1–100, por defecto 20), `page`. Ordena de la más reciente a la más antigua. |
+| `create-category` | `name` (obligatorio, máximo 200 caracteres), `slug`, `parent` (ID de una categoría existente), `language` y `source_id` (solo WPML, juntos: traducción de la categoría `source_id`). |
+| `list-pages` | `search`, `parent` (ID; 0 para las de primer nivel), `per_page` (1–100, por defecto 20), `page`, `lang`. Ordena por orden de menú y título. |
+| `list-published-posts` | `search`, `category` (ID), `per_page` (1–100, por defecto 20), `page`, `lang`. Ordena de la más reciente a la más antigua. |
 | `get-published` | `id` (obligatorio), `include_content` (por defecto `false`). |
-| `list-templates` | `search` (en el título), `type` (`section`, `container` o `page`), `per_page` (1–100, por defecto 50), `page`. |
+| `list-templates` | `search` (en el título), `type` (`section`, `container` o `page`), `per_page` (1–100, por defecto 50), `page`, `lang`. |
+| `get-languages` | Sin campos. |
+| `create-translation` | `source_id`, `language` y `title` (obligatorios) y los demás campos de `create-post`. |
 
 - `content`: HTML o marcado de bloques; se filtra con las etiquetas permitidas en entradas.
 - `replace` (solo `update-post`): lista de 1 a 100 sustituciones `{search, replace}` sobre el contenido guardado, aplicadas en orden. Cada `search` debe aparecer **exactamente una vez** en el contenido tal como está en ese momento (con el HTML y las entidades guardados, por ejemplo `&amp;`); si una no aparece o aparece más de una vez, no se cambia nada y el error dice cuál falla y cuántas veces aparece (`wp_connect_mcp_replace_not_unique`). No se admite junto a `content`. El resultado se filtra como `content`, y `content_hash` de la respuesta permite comparar con la copia local. Sirve para añadir enlaces internos o cambiar un párrafo enviando unos cientos de bytes en lugar del texto entero.
@@ -102,6 +111,13 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
 - **Leer el sitio** (`list-pages`, `list-published-posts`, `get-published`): solo entradas y páginas publicadas y sin contraseña, de cualquier autor. Borradores, privadas, con contraseña, otros tipos o IDs inexistentes dan el mismo error («No existe ningún contenido publicado…»), sin revelar si el ID existe. Las listas no llevan el contenido. `get-published` devuelve por defecto el esquema: `headings` (`level`, `text`), `links` (`href`, `text`, `internal`: relativo o del mismo dominio, con o sin `www.`), `word_count`, `excerpt` (el manual o las primeras 40 palabras), y `categories` en las entradas; con `include_content: true`, también `content`. Así el enlazado lee unos cientos de bytes por página en lugar del texto entero, y pide el contenido solo para buscar un ancla. `built_with_elementor: true` avisa de que el contenido es la copia en HTML que guarda Elementor, que puede no reflejar el último cambio. `list-posts` y `get-post` no cambian: son para las entradas que el usuario puede editar.
 - `update-media`: solo imágenes subidas por el mismo usuario; las de otros dan el mismo error que un ID inexistente. No cambia el archivo ni el contenido de las entradas que la usan: si el `alt` también está escrito en una etiqueta `<img>` del contenido, hay que cambiarlo ahí con `update-post` (`replace`).
 - `list-templates`: responde `templates` (`id`, `title`, `type`, `modified`, `shortcode`), `total`, `total_pages` y `elementor_active`. Solo las plantillas guardadas (*Plantillas → Plantillas guardadas*) publicadas de tipo sección, contenedor o página: no las de cabecera, pie, entrada o archivo del Theme Builder (esas las comprueba `get-template-status`). No devuelve su contenido.
+- **Idiomas (WPML).** `get-languages` responde `plugin` (`wpml`, `polylang` o `none`), `version`, `default_language`, `languages` (`code`, `name`, `english_name`, `locale`, `default`), `translation_editor` (`ate`, `classic`, `wordpress` o `null`), `automatic_translation` (si «Traducir todo automáticamente» está activo; `null` si no se sabe) y `can_create_translations`. Con Polylang solo da los idiomas: las traducciones y `lang` son solo para WPML.
+  - `lang` (en `list-posts`, `list-categories`, `list-pages`, `list-published-posts` y `list-templates`): código de un idioma activo o `all`. Sin enviarlo, como siempre: WPML devuelve solo el idioma por defecto. Un idioma no activo da `wp_connect_mcp_invalid_language`, y `lang` sin WPML, `wp_connect_mcp_no_languages`.
+  - `language` y `translations`: con WPML, cada entrada, página, categoría, plantilla o imagen devuelta lleva su idioma y las demás versiones por idioma (`{"en": 123}`). Solo las que el usuario puede ver con esa herramienta: en las de entradas editables, las publicadas o las que puede editar; en *Leer el sitio* y `list-templates`, solo las publicadas. Sin WPML no aparecen.
+  - `create-translation`: el original debe ser una entrada propia con idioma en WPML, y `language` un idioma activo distinto del suyo. Las `categories` deben ser del idioma de la traducción (si no, `wp_connect_mcp_category_language` dice cuál es la equivalente o que hay que crearla). Si ya hay una versión en ese idioma, `wp_connect_mcp_translation_exists` con su ID (`existing_id`): se cambia con `update-post` (también `replace`). La crea en ese idioma, la une al grupo del original (`wpml_set_element_language_details`, con el idioma del original como origen) y la marca como traducción manual: en el original, «traducir con el editor de WordPress», y si WPML tiene un estado de traducción para ella, «completa» y sin actualización pendiente. No crea trabajos de traducción ni gasta créditos. Si WPML no la conecta, la envía a la papelera y da error. Responde como `create-post`, con `language`, `translations` y `source_id`. La fecha la pone el agente: para que salga a la vez que el original, la misma `scheduled_date`.
+  - `create-category` con `language` y `source_id`: crea la categoría en ese idioma y la conecta con la original. Si ya tiene versión en ese idioma, devuelve esa con `created: false`. El `parent`, del mismo idioma. Mismo paquete y límite que crear una categoría.
+  - `update-media` con `language`: cambia el `alt` o el título de la versión de la imagen en ese idioma, que crea WPML Media Translation. La imagen del `id` debe ser del usuario; la versión, editable por él. Si las imágenes no se traducen en el sitio o no hay versión en ese idioma, error claro.
+  - **Si WPML tiene «Traducir todo automáticamente»** (`automatic_translation: true`), WPML puede enviar a traducir el original al publicarlo, con créditos, por su cuenta. El plugin no lo provoca ni lo puede impedir: avisar a quien gestione WPML.
 - `upload-media` solo admite JPEG, PNG, WebP y GIF reales, no solo por extensión; máximo 2 MB y 40 megapíxeles por defecto. Rechaza un envío demasiado grande antes de decodificarlo. No admite URLs remotas para evitar SSRF. Los límites se cambian con los filtros `wp_connect_mcp_max_upload_bytes` y `wp_connect_mcp_max_upload_pixels`.
 - Cualquier otro campo (por ejemplo, `post_type` o `author`) se rechaza.
 
@@ -112,9 +128,9 @@ Límites:
 - En entradas propias ya publicadas se puede editar el contenido, que cambia en directo, y también cambiar su estado: volver a borrador o pendiente la despublica. En entradas privadas se puede editar el contenido, pero no su estado ni su fecha.
 - **Solo modifica, publica y borra entradas propias** (las creadas por el usuario de la conexión), aunque su rol permita tocar las de otros: las demás dan «Solo se pueden modificar o borrar las entradas creadas por este usuario». Leer y listar sí incluye las de otros si el rol lo permite.
 - **Borrar es enviar a la papelera**: una persona puede restaurar la entrada desde el escritorio. Vuelve como borrador y sin programar, aunque estuviera programada o publicada: para que salga hay que volver a programarla o publicarla. Vale para cualquier estado: si la entrada estaba publicada, deja de verse en el sitio al momento. Un Colaborador no puede borrar sus entradas ya publicadas (WordPress no se lo permite). Si el sitio tiene la papelera desactivada (`EMPTY_TRASH_DAYS` a 0), no se borra nada.
-- No borra definitivamente ni toca páginas, usuarios, ajustes, plugins o temas. Solo sube imágenes del usuario autenticado. El servidor expone como mucho estas dieciséis tools, no las meta-tools de descubrimiento. Crear categorías, leer páginas y listar plantillas no cambia esto: no se editan páginas, plantillas ni categorías existentes, ni se borra ninguna.
+- No borra definitivamente ni toca páginas, usuarios, ajustes, plugins o temas. Solo sube imágenes del usuario autenticado. El servidor expone como mucho estas dieciocho tools, no las meta-tools de descubrimiento. Crear categorías, leer páginas y listar plantillas no cambia esto: no se editan páginas, plantillas ni categorías existentes, ni se borra ninguna.
 - **El servidor MCP por defecto del adapter queda desactivado** (`/wp-json/mcp/mcp-adapter-default-server`, con `execute-ability` y acceso con solo `read`). Si el sitio lo necesita (por ejemplo, Novamira, que lo usa), se mantiene con `add_filter('wp_connect_mcp_keep_default_server', '__return_true');` en un plugin propio o mu-plugin.
-- **Límite por hora y usuario** en las herramientas que escriben: `create-post` 30, `update-post` 120, `schedule-posts` 120 entradas (cuenta cada entrada del lote, no cada llamada), `upload-media` 60, `update-media` 60, `trash-post` 30 y `create-category` 10. Al superarlo, la herramienta responde que se ha alcanzado el máximo. Se cambian con el filtro `wp_connect_mcp_rate_limits`.
+- **Límite por hora y usuario** en las herramientas que escriben: `create-post` 30, `create-translation` 30, `update-post` 120, `schedule-posts` 120 entradas (cuenta cada entrada del lote, no cada llamada), `upload-media` 60, `update-media` 60, `trash-post` 30 y `create-category` 10. Al superarlo, la herramienta responde que se ha alcanzado el máximo. Se cambian con el filtro `wp_connect_mcp_rate_limits`.
 - **Registro de uso:** cada herramienta usada, cada acceso denegado y cada cambio de permisos queda anotado (fecha, usuario, acción, ID y resultado) y se ve en *Usuarios → Acceso de Claude*. Se guardan los últimos 500 movimientos en la base de datos, no en `debug.log`.
 - Cada acción respeta las capacidades del usuario de WordPress (`edit_posts`, `edit_post`, `delete_posts`, `delete_post`, `publish_post`, asignar categorías y etiquetas). Sin `edit_posts` (por ejemplo, un Suscriptor) todas las herramientas responden `Permission denied`, sin revelar si un ID existe.
 - Las sesiones MCP van ligadas al usuario que las abre: no se pueden usar con las credenciales de otro.
@@ -383,6 +399,7 @@ Las fechas sin zona horaria se interpretan en la zona del sitio (*Ajustes → Ge
 - **Paquetes por usuario:** sin paquetes no hay acceso; con ellos, solo sus herramientas. Se imponen en el servidor, no en las skills de Claude. Ver «Dar y quitar acceso».
 - **Credencial en los argumentos de `claude mcp add`:** al guardar la conexión, la cabecera `Authorization` (usuario y contraseña en base64) va como argumento de `claude` durante un instante, así que en equipos con auditoría de procesos (EDR, Sysmon, auditd) puede quedar en sus registros. Las comprobaciones con `curl` de los bloques ya la pasan por la entrada estándar. Si sistemas lo considera un riesgo, revocar la conexión tras configurar el equipo y crear otra.
 - **Elementor:** `get-template-status` solo comprueba si existen plantillas publicadas aplicables al blog, y `list-templates` lista las plantillas guardadas; ninguna lee ni modifica su contenido. Ni el plugin ni la API de WordPress editan el diseño de Elementor (se guarda en `_elementor_data`, que no está en la API). Insertar una plantilla en una entrada (`[elementor-template id="N"]`) exige el paquete *Plantillas de Elementor* y solo admite plantillas publicadas de sección, contenedor o página, así que una entrada no puede mostrar un borrador ni una plantilla privada. Quien tiene el paquete sí puede mostrar en sus entradas cualquiera de esas plantillas publicadas, también las creadas por otros: es lo que pide el CTA, y por eso va en un paquete aparte. Los demás shortcodes del contenido no los comprueba el plugin, igual que no lo hace el editor de WordPress para un Autor.
+- **WPML:** el plugin lee los grupos de traducción de la tabla `icl_translations` y escribe con las acciones públicas de WPML. Para marcar la traducción como manual guarda en el original la opción de WPML «traducir con el editor de WordPress» (`_wpml_post_translation_editor_native`) y, si existe, cambia su fila de `icl_translation_status` a completa. Solo toca entradas propias y categorías nuevas: no modifica traducciones ni categorías ajenas, ni crea trabajos de traducción. Sin probar todavía en un sitio con WPML.
 - **Yoast SEO:** se escriben sus metadatos de título, descripción y frase clave. No se simula la puntuación del editor de Yoast; el análisis se recalcula al abrir o guardar la entrada en WordPress.
 
 - **Otras conexiones al mismo sitio:** el límite de «no tocar entradas de otros» solo vale para este plugin. Si el mismo Claude Code tiene también otra conexión con más permisos (por ejemplo, Novamira o un conector de claude.ai), podría publicar o borrar por esa vía. Para que el límite sea real, quien use esta conexión no debe tener otras al mismo sitio.
@@ -429,7 +446,7 @@ curl -sS "$MCP" -K <(auth) \
   -H "Mcp-Session-Id: $SID" -H "MCP-Protocol-Version: $PV" \
   -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 
-# 3. Listar herramientas: solo las de los paquetes del usuario (las dieciséis, con los seis paquetes)
+# 3. Listar herramientas: solo las de los paquetes del usuario (las dieciocho, con los siete paquetes)
 curl -sS "$MCP" -K <(auth) \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
   -H "Mcp-Session-Id: $SID" -H "MCP-Protocol-Version: $PV" \
@@ -512,7 +529,7 @@ Los errores de las herramientas llegan dentro de `result`, con `isError: true` y
 
 Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 
-- `tools/list` devuelve solo las herramientas de los paquetes del usuario: las dieciséis con los seis, cinco solo con *Leer*. Sin paquetes, `initialize` da 403.
+- `tools/list` devuelve solo las herramientas de los paquetes del usuario: las dieciocho con los siete, seis solo con *Leer*. Sin paquetes, `initialize` da 403.
 - La contraseña de la conexión da 403 (`wp_connect_mcp_password_scope`) en `wp/v2/users/me` y en `wp/v2/posts`; una contraseña creada a mano en el perfil da 403 en el MCP.
 - Con algún paquete, una contraseña creada a mano en el perfil del mismo usuario da error (`wp_connect_mcp_api_blocked`) en `wp/v2/users/me`; quitándole todos los paquetes, vuelve a funcionar. El usuario sigue pudiendo entrar en el escritorio y ver la vista previa de sus borradores.
 - `get-current-user` devuelve `version` (la del plugin) y `password_scope: "mcp"`.
@@ -531,6 +548,7 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 - *Plantillas de Elementor*: `list-templates` devuelve las plantillas guardadas publicadas con su shortcode; un borrador de prueba con `<!-- wp:shortcode -->[elementor-template id="N"]<!-- /wp:shortcode -->` la muestra en la vista previa con la plantilla «Entrada individual»; con el ID de una plantilla en borrador, de cabecera o inexistente, `wp_connect_mcp_invalid_template`; sin el paquete, `wp_connect_mcp_templates_not_allowed`.
 - `update-media` cambia el `alt` y el título de una imagen subida por el usuario; con una de otro usuario o un ID que no es una imagen, el mismo error que con un ID inexistente.
 - `reviewed_by` en `create-post` se guarda en el campo `wp_connect_mcp_reviewed_by`, `get-post` lo devuelve y, vacío en `update-post`, se borra.
+- Con WPML: `get-languages` da los idiomas del sitio y `translation_editor`; `list-posts` con `lang: "en"` y con `all`, y cada entrada con `language` y `translations`; `create-translation` de un borrador propio con el texto traducido y la misma `scheduled_date` crea la versión conectada (en WPML, el idioma aparece con el lápiz, no como pendiente ni «necesita actualización», y no se crea ningún trabajo de traducción ni se gastan créditos); repetida, `wp_connect_mcp_translation_exists`; con una categoría del idioma del original, `wp_connect_mcp_category_language`; editar después el original no deja la traducción como «necesita actualización» (comprobar); `create-category` con `language` y `source_id`, conectada en *WPML → Traducción de taxonomías*; `update-media` con `language`, con WPML Media Translation activo. Sin WPML, `lang` da `wp_connect_mcp_no_languages` y `create-translation`, `wp_connect_mcp_no_wpml`.
 - `schedule-posts` con dos entradas propias las deja en `future` con su fecha en una sola llamada, y el registro anota los dos IDs. Con una entrada de otro usuario, una fecha pasada o un ID repetido en la lista, no programa ninguna y el error dice cuál falla. Con un Colaborador, `Permission denied`.
 - Con un Autor, `status: publish` publica una entrada propia (también una programada, con la fecha actual) y `status: draft` la despublica.
 - Fallan como deben: `status: publish` con un Colaborador, `status: trash`, el ID de una página, una fecha pasada, un campo desconocido (`post_type`), un usuario Suscriptor, `update-post` y `trash-post` con una entrada de otro usuario (también con un Editor). Con un Autor, `trash-post` de una entrada propia publicada funciona y la retira del sitio.
@@ -559,7 +577,7 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 | `wp_connect_mcp_tags_not_found` | La etiqueta no existe y el usuario no tiene el paquete *Categorías y etiquetas*. Usar una existente o pedir el paquete. |
 | `wp_connect_mcp_replace_not_unique` | Una búsqueda de `replace` no aparece exactamente una vez en el contenido guardado (el error dice cuál y cuántas veces). Leer la entrada con `get-post` y alargar la búsqueda hasta que sea única. No se ha cambiado nada. |
 | `wp_connect_mcp_templates_not_allowed` / `wp_connect_mcp_invalid_template` | El contenido añade `[elementor-template]` sin el paquete *Plantillas de Elementor*, o con una plantilla que no está publicada, no es de sección, contenedor o página, o lleva más atributos que `id`. Usar un ID de `list-templates`. |
-| Menos de dieciséis herramientas | Es lo normal si el usuario no tiene los seis paquetes. Si los tiene, revisar el log de PHP; los errores del plugin llevan el prefijo `[wp-connect-mcp]`. |
+| Menos de dieciocho herramientas | Es lo normal si el usuario no tiene los siete paquetes. Si los tiene, revisar el log de PHP; los errores del plugin llevan el prefijo `[wp-connect-mcp]`. |
 
 ## Desarrollo
 

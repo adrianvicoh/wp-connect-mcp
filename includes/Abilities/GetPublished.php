@@ -6,6 +6,7 @@ use WP_Error;
 use WpConnectMcp\Plugin;
 use WpConnectMcp\Security\Guard;
 use WpConnectMcp\Support\ContentOutline;
+use WpConnectMcp\Support\Languages;
 use WpConnectMcp\Support\PublishedContent;
 
 defined('ABSPATH') || exit;
@@ -67,7 +68,7 @@ final class GetPublished
                     ],
                     'built_with_elementor' => ['type' => 'boolean', 'description' => 'Si es true, el contenido es la copia en HTML que guarda Elementor y puede no reflejar el último cambio.'],
                     'content' => ['type' => 'string', 'description' => 'Solo con include_content: true.'],
-                ],
+                ] + Languages::outputSchema(),
                 'required' => ['id', 'type', 'title', 'link', 'excerpt', 'word_count', 'headings', 'links', 'built_with_elementor'],
             ],
             'execute_callback' => [self::class, 'execute'],
@@ -115,6 +116,6 @@ final class GetPublished
             $data['content'] = $post->post_content;
         }
 
-        return $data;
+        return Languages::decoratePost($data, $post, [Languages::class, 'published']);
     }
 }

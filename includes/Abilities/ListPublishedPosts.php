@@ -5,6 +5,7 @@ namespace WpConnectMcp\Abilities;
 use WP_Post;
 use WpConnectMcp\Plugin;
 use WpConnectMcp\Security\Guard;
+use WpConnectMcp\Support\Languages;
 use WpConnectMcp\Support\PublishedContent;
 
 defined('ABSPATH') || exit;
@@ -27,6 +28,7 @@ final class ListPublishedPosts
                     'category' => ['type' => 'integer', 'minimum' => 1, 'description' => 'ID de categoría por la que filtrar.'],
                     'per_page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => PublishedContent::MAX_PER_PAGE, 'description' => 'Resultados por página (por defecto 20).'],
                     'page' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Página (por defecto 1).'],
+                    'lang' => Languages::langSchema(),
                 ],
                 'additionalProperties' => false,
             ],
@@ -45,7 +47,7 @@ final class ListPublishedPosts
                                 'modified' => ['type' => ['string', 'null']],
                                 'categories' => ['type' => 'array', 'items' => ['type' => 'integer']],
                                 'excerpt' => ['type' => 'string'],
-                            ],
+                            ] + Languages::outputSchema(),
                             'required' => ['id', 'title', 'link', 'categories', 'excerpt'],
                         ],
                     ],
@@ -67,19 +69,24 @@ final class ListPublishedPosts
 
     /**
      * @param array<string, mixed>|null $input
-     * @return array<string, mixed>
+     * @return array<string, mixed>|\WP_Error
      */
-    public static function execute($input = null): array
+    public static function execute($input = null)
     {
         $input = (array) $input;
+        $lang = Languages::langFilter($input);
+        if (is_wp_error($lang)) {
+            return $lang;
+        }
+
         $extra = !empty($input['category']) ? ['cat' => (int) $input['category']] : [];
-        $result = PublishedContent::query('post', $input, $extra);
+        $result = PublishedContent::query('post', $input, $extra, $lang);
 
         return [
             'posts' => array_map(static function (WP_Post $post): array {
                 $date = get_post_datetime($post, 'date');
 
-                return [
+                return Languages::decoratePost([
                     'id' => $post->ID,
                     'title' => $post->post_title,
                     'link' => (string) get_permalink($post),
@@ -87,7 +94,7 @@ final class ListPublishedPosts
                     'modified' => PublishedContent::modified($post),
                     'categories' => array_map('intval', wp_get_post_categories($post->ID, ['fields' => 'ids'])),
                     'excerpt' => PublishedContent::excerpt($post),
-                ];
+                ], $post, [Languages::class, 'published']);
             }, $result['items']),
             'total' => $result['total'],
             'total_pages' => $result['total_pages'],
