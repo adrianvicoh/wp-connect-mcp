@@ -13,7 +13,7 @@ final class PostFormatter
      */
     public static function summary(WP_Post $post): array
     {
-        return Languages::decoratePost([
+        $data = Languages::decoratePost([
             'id' => $post->ID,
             'title' => $post->post_title,
             'status' => $post->post_status,
@@ -23,6 +23,13 @@ final class PostFormatter
             'edit_link' => (string) get_edit_post_link($post, 'raw'),
             'categories' => array_map('intval', wp_get_post_categories($post->ID, ['fields' => 'ids'])),
         ], $post, [Languages::class, 'editableOrPublished']);
+
+        // Quién cambió el estado, solo al autor de la entrada.
+        if ((int) $post->post_author === get_current_user_id()) {
+            $data['status_changed'] = StatusHistory::of($post);
+        }
+
+        return $data;
     }
 
     /**
@@ -83,7 +90,7 @@ final class PostFormatter
                 'link' => ['type' => 'string'],
                 'edit_link' => ['type' => 'string'],
                 'categories' => ['type' => 'array', 'items' => ['type' => 'integer']],
-            ] + Languages::outputSchema(),
+            ] + Languages::outputSchema() + ['status_changed' => StatusHistory::schema()],
             'required' => ['id', 'title', 'status'],
         ];
     }

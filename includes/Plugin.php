@@ -29,6 +29,7 @@ use WpConnectMcp\Abilities\UploadMedia;
 use WpConnectMcp\Security\ApplicationPasswordScope;
 use WpConnectMcp\Security\Grants;
 use WpConnectMcp\Security\Guard;
+use WpConnectMcp\Support\StatusHistory;
 
 defined('ABSPATH') || exit;
 
@@ -67,6 +68,9 @@ final class Plugin
 
     public static function boot(): void
     {
+        // Antes de comprobar las dependencias: el historial de estados se guarda aunque el MCP no esté disponible.
+        StatusHistory::register();
+
         if (!function_exists('wp_register_ability') || !class_exists(McpAdapter::class)) {
             add_action('admin_notices', [self::class, 'renderMissingDependencyNotice']);
             return;

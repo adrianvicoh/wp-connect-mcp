@@ -2,6 +2,13 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.4.9 (sin publicar)
+
+Punto 29 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (prueba 6, 09 y 10/11/2026: tres borradores del piloto aparecieron publicados sin saber quién lo hizo).
+
+- **`status_changed`** en `get-post`, `list-posts` y las respuestas que resumen entradas, solo en las propias: último cambio de estado (`from`, `to`, `date`, `user_id`, `user` y `via`: `mcp`, `wordpress`, `cron` u `other`). El plugin lo registra en cada cambio de estado de una entrada, venga del MCP, del escritorio o de la publicación programada, en un campo oculto. Los cambios anteriores a esta versión no constan (`null`).
+- No cambia ningún permiso ni paquete.
+
 ## 0.4.8 (sin publicar)
 
 Puntos 24 a 28 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (peticiones de marketing del 10/11/2026: traducciones con WPML sin créditos de traducción automática). Probada fuera de WordPress con WPML simulado; falta probarla en un sitio con WPML.

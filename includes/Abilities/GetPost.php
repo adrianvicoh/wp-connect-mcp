@@ -17,7 +17,7 @@ final class GetPost
     {
         wp_register_ability(self::NAME, Guard::protect(self::NAME, [
             'label' => 'Leer entrada',
-            'description' => 'Devuelve una entrada (post) con su contenido sin procesar, extracto, estado, fechas, categorías y etiquetas.',
+            'description' => 'Devuelve una entrada (post) con su contenido sin procesar, extracto, estado, fechas, categorías y etiquetas. En las propias, status_changed dice quién cambió el estado por última vez, cuándo y por qué vía.',
             'category' => Plugin::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
