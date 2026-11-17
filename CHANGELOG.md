@@ -2,6 +2,14 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.4.11 (sin publicar)
+
+Pedido por Adrián el 17/11/2026: conectar sin usar la terminal.
+
+- **Nueva pestaña «Claude Code (chat)»** en *Herramientas → Conectar con Claude*, junto a *Mac y Linux* y *Windows (PowerShell)*: un texto para pegar en el chat de Claude Code con el sitio, el endpoint, el nombre de la conexión, el usuario y la contraseña de aplicación (y la cabecera `Authorization: Basic` ya calculada). Pide a Claude que compruebe la contraseña con un `initialize` contra el MCP, que pregunte antes de sustituir una conexión que ya exista y que la guarde con `claude mcp add --transport http --scope user`, como los bloques de la terminal. La pestaña avisa de que la contraseña queda en el historial de esa conversación y de que no se pegue en ningún otro chat; no se abre sola (por defecto sigue la de la terminal del sistema).
+- Los pasos «Pégalo en la terminal» y «pega la contraseña» solo se muestran con las pestañas de la terminal.
+- No cambia el servidor ni ningún permiso.
+
 ## 0.4.10 (sin publicar)
 
 Petición 30 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (prueba 8, 16 y 17/11/2026: 6 imágenes WebP de un piloto, 884 KB, eran unos 1,2 MB de base64 que pasaban dos veces por el contexto del agente).
