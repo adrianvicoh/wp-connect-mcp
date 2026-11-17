@@ -2,6 +2,15 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.4.10 (sin publicar)
+
+Petición 30 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (prueba 8, 16 y 17/11/2026: 6 imágenes WebP de un piloto, 884 KB, eran unos 1,2 MB de base64 que pasaban dos veces por el contexto del agente).
+
+- **Nueva herramienta `prepare-upload`** (paquete *Escribir*, ampliado; límite de 60 por hora): con `filename`, `alt`, `title` y `post_id`, da un enlace de un solo uso que caduca a los 15 minutos y el comando `curl` para enviar el archivo tal cual, sin base64 y sin pasarlo por el contexto. La respuesta del envío es la de `upload-media`. El enlace va ligado al usuario, a su conexión y a esos datos; al recibir el archivo se vuelven a comprobar el paquete, `upload_files`, la conexión y la entrada propia, y se anota en el registro.
+- **Nueva ruta `/wp-json/wp-connect-mcp/upload`** (POST o PUT), solo con el token del enlace en la cabecera `X-WP-Connect-Upload`. La contraseña de la conexión sigue valiendo solo para el MCP (403 en esta ruta).
+- **`upload-media`** devuelve `file_hash` (MD5 del archivo recibido) y su descripción recomienda usarla solo con imágenes de hasta unos 60 KB. Comparte la validación con `prepare-upload`.
+- Quien ya tiene *Escribir* recibe `prepare-upload` sin hacer nada. No cambia ningún otro permiso.
+
 ## 0.4.9 (sin publicar)
 
 Punto 29 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (prueba 6, 09 y 10/11/2026: tres borradores del piloto aparecieron publicados sin saber quién lo hizo).

@@ -14,7 +14,8 @@ Plugin de WordPress que expone un servidor MCP propio para que Claude u otros ag
 | `wp-connect-mcp-create-post` | Crea una entrada como borrador, pendiente, programada o publicada. Devuelve un resumen sin el contenido. |
 | `wp-connect-mcp-update-post` | Modifica solo los campos indicados de una entrada creada por el usuario; también la publica. Puede cambiar solo unos fragmentos del contenido (`replace`) sin reenviarlo entero. Devuelve un resumen sin el contenido. |
 | `wp-connect-mcp-schedule-posts` | Programa a la vez hasta 20 entradas creadas por el usuario, cada una con su fecha. Si alguna no se puede programar, no cambia ninguna. |
-| `wp-connect-mcp-upload-media` | Sube una imagen en base64, opcionalmente adjunta a una entrada propia. |
+| `wp-connect-mcp-upload-media` | Sube una imagen en base64, opcionalmente adjunta a una entrada propia. Solo para imágenes pequeñas (hasta unos 60 KB): el base64 pasa entero por el contexto del agente. |
+| `wp-connect-mcp-prepare-upload` | Da un enlace de un solo uso para subir una imagen con `curl` sin pasarla por el contexto del agente; responde como `upload-media`. |
 | `wp-connect-mcp-update-media` | Cambia el texto alternativo y el título de una imagen subida por el usuario. |
 | `wp-connect-mcp-trash-post` | Envía a la papelera una entrada creada por el usuario, también si ya está publicada. |
 | `wp-connect-mcp-create-category` | Crea una categoría de entradas; si ya existe con ese slug (o con ese nombre bajo el mismo padre), devuelve la existente. |
@@ -36,7 +37,7 @@ Para usar una herramienta hacen falta dos cosas: el **paquete** que la contiene,
 | Paquete | Herramientas |
 |---|---|
 | **Leer** (`posts-lectura`) | `list-posts`, `list-categories`, `get-post`, `get-current-user`, `get-template-status`, `get-languages` |
-| **Escribir** (`posts-escritura`) | `create-post`, `update-post`, `schedule-posts`, `upload-media`, `update-media` |
+| **Escribir** (`posts-escritura`) | `create-post`, `update-post`, `schedule-posts`, `upload-media`, `prepare-upload`, `update-media` |
 | **Papelera** (`posts-papelera`) | `trash-post` |
 | **Categorías y etiquetas** (`categorias-escritura`) | `create-category`. Además, con este paquete `create-post` y `update-post` pueden asignar etiquetas que aún no existen (se crean). |
 | **Leer el sitio** (`sitio-lectura`) | `list-pages`, `list-published-posts`, `get-published`: solo lo publicado, de cualquier autor (lo mismo que ve un visitante). Para el enlazado interno. |
@@ -55,7 +56,7 @@ Sin ningún paquete, el usuario no puede crear la conexión ni abrir sesión MCP
 | `create-post` | `edit_posts`; para programar o publicar, `publish_posts` | Sí, sin programar ni publicar | Sí, también programar y publicar | Sí, también programar y publicar |
 | `update-post` | `edit_posts`, que la entrada sea suya y `edit_post`; para programar o publicar, `publish_post` | Solo las suyas no publicadas, sin programar ni publicar | Solo las suyas: también programar, publicar y despublicar | Solo las suyas |
 | `schedule-posts` | `edit_posts` y `publish_posts`; cada entrada, suya y con `edit_post` y `publish_post` | No | Solo las suyas | Solo las suyas |
-| `upload-media` | `upload_files`; con `post_id`, además entrada propia y `edit_post` | No por defecto | Sí | Sí |
+| `upload-media`, `prepare-upload` | `upload_files`; con `post_id`, además entrada propia y `edit_post` (en `prepare-upload`, al pedir el enlace y otra vez al recibir el archivo) | No por defecto | Sí | Sí |
 | `update-media` | `upload_files`, que la imagen la haya subido el usuario y `edit_post` sobre ella | No por defecto | Solo las suyas | Solo las suyas |
 | `trash-post` | `delete_posts`, que la entrada sea suya y `delete_post` | Solo las suyas no publicadas | Solo las suyas, también publicadas | Solo las suyas |
 | `create-category` | `edit_posts` (y el paquete; no exige `manage_categories`) | Sí | Sí | Sí |
@@ -83,6 +84,7 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
 | `update-post` | `id` (obligatorio), cualquiera de los campos de `create-post` y `replace` (en lugar de `content`). Solo cambia los que se envían. |
 | `schedule-posts` | `posts` (obligatorio): lista de 1 a 20 `{id, scheduled_date}`, sin IDs repetidos. |
 | `upload-media` | `filename` y `data` (base64) obligatorios; `alt`, `title` y `post_id` opcionales. |
+| `prepare-upload` | `filename` obligatorio (con extensión `.jpg`, `.jpeg`, `.png`, `.webp` o `.gif`); `alt`, `title` y `post_id` opcionales. |
 | `update-media` | `id` (obligatorio), `alt` y `title` (al menos uno), `language` (solo WPML: cambia la versión de la imagen en ese idioma). |
 | `trash-post` | `id` (obligatorio). |
 | `create-category` | `name` (obligatorio, máximo 200 caracteres), `slug`, `parent` (ID de una categoría existente), `language` y `source_id` (solo WPML, juntos: traducción de la categoría `source_id`). |
@@ -119,7 +121,18 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
   - `create-category` con `language` y `source_id`: crea la categoría en ese idioma y la conecta con la original. Si ya tiene versión en ese idioma, devuelve esa con `created: false`. El `parent`, del mismo idioma. Mismo paquete y límite que crear una categoría.
   - `update-media` con `language`: cambia el `alt` o el título de la versión de la imagen en ese idioma, que crea WPML Media Translation. La imagen del `id` debe ser del usuario; la versión, editable por él. Si las imágenes no se traducen en el sitio o no hay versión en ese idioma, error claro.
   - **Si WPML tiene «Traducir todo automáticamente»** (`automatic_translation: true`), WPML puede enviar a traducir el original al publicarlo, con créditos, por su cuenta. El plugin no lo provoca ni lo puede impedir: avisar a quien gestione WPML.
-- `upload-media` solo admite JPEG, PNG, WebP y GIF reales, no solo por extensión; máximo 2 MB y 40 megapíxeles por defecto. Rechaza un envío demasiado grande antes de decodificarlo. No admite URLs remotas para evitar SSRF. Los límites se cambian con los filtros `wp_connect_mcp_max_upload_bytes` y `wp_connect_mcp_max_upload_pixels`.
+- `upload-media` solo admite JPEG, PNG, WebP y GIF reales, no solo por extensión; máximo 2 MB y 40 megapíxeles por defecto. Rechaza un envío demasiado grande antes de decodificarlo. No admite URLs remotas para evitar SSRF. Los límites se cambian con los filtros `wp_connect_mcp_max_upload_bytes` y `wp_connect_mcp_max_upload_pixels`. Responde `id`, `url`, `filename`, `alt`, `width`, `height` y `file_hash` (MD5 del archivo recibido, para compararlo con `md5sum` del local). **Tamaño recomendado por esta vía: hasta unos 60 KB.** El base64 ocupa un tercio más que el archivo y pasa dos veces por el contexto del agente (al leerlo y al enviarlo): 6 imágenes WebP de 884 KB en total son unos 1,2 MB de base64, unos 180.000 tokens. Para las demás, `prepare-upload`.
+- **`prepare-upload` (subir sin pasar por el contexto, desde la 0.4.10).** Con los datos de la imagen (`filename`, `alt`, `title`, `post_id`), responde `upload_url`, `method` (`POST`), `headers` (el token en `X-WP-Connect-Upload` y `Content-Type: application/octet-stream`), `filename` (el saneado, con el que se guarda), `max_bytes`, `expires_at` y `curl`, el comando listo para ejecutar desde la carpeta de la imagen (si está en otra, cambiar la ruta tras `@`):
+
+  ```text
+  curl -sS -H 'X-WP-Connect-Upload: …' -H 'Content-Type: application/octet-stream' --data-binary '@foto.webp' 'https://example.com/wp-json/wp-connect-mcp/upload'
+  ```
+
+  El archivo va tal cual, sin base64, y el agente solo ve la respuesta: el mismo JSON que `upload-media`, con HTTP 201, o un error JSON (`code`, `message`). Se comprueba como siempre: tipo real de la imagen, 2 MB y 40 megapíxeles. Su `id` sirve para `featured_image`, y su `url` para el contenido.
+  - **El enlace vale una vez y caduca a los 15 minutos.** Se consume al recibir el archivo, aunque luego falle (imagen no válida, demasiado grande…): para reintentar, otro `prepare-upload`. Un enlace por imagen.
+  - **Va ligado al usuario, a su conexión y a los datos pedidos:** el envío no puede cambiar el nombre, el `alt`, el título ni la entrada. Al recibir el archivo se vuelve a comprobar que el usuario conserva el paquete *Escribir* y `upload_files`, que la conexión con la que se pidió el enlace sigue existiendo (revocarla anula sus enlaces) y, con `post_id`, que la entrada sigue siendo suya.
+  - **La credencial es el token, no la contraseña:** `curl` no lleva la contraseña de la conexión, que sigue sin valer fuera del MCP (con ella, la ruta de subida da 403). El token se guarda en el sitio solo como huella (SHA-256), en un transitorio.
+  - Si el sitio bloquea la API REST a quien no ha iniciado sesión (algunos plugins de seguridad lo hacen), hay que permitir la ruta `/wp-json/wp-connect-mcp/upload`. El límite de tamaño del servidor web (por ejemplo, `client_max_body_size` de nginx) también se aplica.
 - Cualquier otro campo (por ejemplo, `post_type` o `author`) se rechaza.
 
 Límites:
@@ -129,9 +142,9 @@ Límites:
 - En entradas propias ya publicadas se puede editar el contenido, que cambia en directo, y también cambiar su estado: volver a borrador o pendiente la despublica. En entradas privadas se puede editar el contenido, pero no su estado ni su fecha.
 - **Solo modifica, publica y borra entradas propias** (las creadas por el usuario de la conexión), aunque su rol permita tocar las de otros: las demás dan «Solo se pueden modificar o borrar las entradas creadas por este usuario». Leer y listar sí incluye las de otros si el rol lo permite.
 - **Borrar es enviar a la papelera**: una persona puede restaurar la entrada desde el escritorio. Vuelve como borrador y sin programar, aunque estuviera programada o publicada: para que salga hay que volver a programarla o publicarla. Vale para cualquier estado: si la entrada estaba publicada, deja de verse en el sitio al momento. Un Colaborador no puede borrar sus entradas ya publicadas (WordPress no se lo permite). Si el sitio tiene la papelera desactivada (`EMPTY_TRASH_DAYS` a 0), no se borra nada.
-- No borra definitivamente ni toca páginas, usuarios, ajustes, plugins o temas. Solo sube imágenes del usuario autenticado. El servidor expone como mucho estas dieciocho tools, no las meta-tools de descubrimiento. Crear categorías, leer páginas y listar plantillas no cambia esto: no se editan páginas, plantillas ni categorías existentes, ni se borra ninguna.
+- No borra definitivamente ni toca páginas, usuarios, ajustes, plugins o temas. Solo sube imágenes del usuario autenticado. El servidor expone como mucho estas diecinueve tools, no las meta-tools de descubrimiento. Crear categorías, leer páginas y listar plantillas no cambia esto: no se editan páginas, plantillas ni categorías existentes, ni se borra ninguna.
 - **El servidor MCP por defecto del adapter queda desactivado** (`/wp-json/mcp/mcp-adapter-default-server`, con `execute-ability` y acceso con solo `read`). Si el sitio lo necesita (por ejemplo, Novamira, que lo usa), se mantiene con `add_filter('wp_connect_mcp_keep_default_server', '__return_true');` en un plugin propio o mu-plugin.
-- **Límite por hora y usuario** en las herramientas que escriben: `create-post` 30, `create-translation` 30, `update-post` 120, `schedule-posts` 120 entradas (cuenta cada entrada del lote, no cada llamada), `upload-media` 60, `update-media` 60, `trash-post` 30 y `create-category` 10. Al superarlo, la herramienta responde que se ha alcanzado el máximo. Se cambian con el filtro `wp_connect_mcp_rate_limits`.
+- **Límite por hora y usuario** en las herramientas que escriben: `create-post` 30, `create-translation` 30, `update-post` 120, `schedule-posts` 120 entradas (cuenta cada entrada del lote, no cada llamada), `upload-media` 60, `prepare-upload` 60 (cuenta cada enlace pedido; cada enlace sube una imagen), `update-media` 60, `trash-post` 30 y `create-category` 10. Al superarlo, la herramienta responde que se ha alcanzado el máximo. Se cambian con el filtro `wp_connect_mcp_rate_limits`.
 - **Registro de uso:** cada herramienta usada, cada acceso denegado y cada cambio de permisos queda anotado (fecha, usuario, acción, ID y resultado) y se ve en *Usuarios → Acceso de Claude*. Se guardan los últimos 500 movimientos en la base de datos, no en `debug.log`.
 - Cada acción respeta las capacidades del usuario de WordPress (`edit_posts`, `edit_post`, `delete_posts`, `delete_post`, `publish_post`, asignar categorías y etiquetas). Sin `edit_posts` (por ejemplo, un Suscriptor) todas las herramientas responden `Permission denied`, sin revelar si un ID existe.
 - Las sesiones MCP van ligadas al usuario que las abre: no se pueden usar con las credenciales de otro.
@@ -397,6 +410,7 @@ Las fechas sin zona horaria se interpretan en la zona del sitio (*Ajustes → Ge
 
 - **La contraseña de la conexión solo vale para el MCP** (desde la 0.3.0): en `wp/v2`, `batch` y XML-RPC responde 403 (`wp_connect_mcp_password_scope`), y el MCP rechaza las contraseñas creadas a mano. Hasta la 0.2.2 valía para toda la API REST y permitía saltarse los límites del plugin.
 - **Un usuario con acceso de Claude solo usa la API por el MCP** (desde la 0.4.5, sin excepciones): si tiene algún paquete, sus contraseñas de aplicación creadas a mano se rechazan en la API REST y en XML-RPC (`wp_connect_mcp_api_blocked`), y XML-RPC con su contraseña normal también. El rechazo queda en el registro (una vez por usuario y hora). No cambia el escritorio: puede entrar en `wp-admin`, ver la vista previa de sus borradores y usar el editor, que trabaja con la sesión del navegador. Dejan de funcionar las aplicaciones que usen contraseñas de aplicación de ese usuario (por ejemplo, la app móvil de WordPress): si otra integración necesita la API, debe usar otro usuario. No cubre plugins de autenticación de terceros (JWT, OAuth, Basic Auth con la contraseña normal): si el sitio los tiene, revisar con sistemas. Análisis en [docs/ALTERNATIVAS.md](docs/ALTERNATIVAS.md) e informe para sistemas en [docs/INFORME-SEGURIDAD.md](docs/INFORME-SEGURIDAD.md).
+- **Ruta de subida de imágenes** (`/wp-json/wp-connect-mcp/upload`, desde la 0.4.10): la única ruta propia fuera del MCP. No acepta la contraseña de la conexión (403) ni ningún usuario con sesión: solo un token de un solo uso que da `prepare-upload` a un usuario ya conectado, que caduca a los 15 minutos y está ligado a ese usuario, a su conexión y a una imagen concreta. Al recibir el archivo repite las comprobaciones de paquete, rol, conexión y entrada, y lo anota en el registro. El token pasa por el contexto del agente y por el comando `curl`; quien lo vea en esos 15 minutos puede subir esa imagen, y nada más, en nombre del usuario.
 - **Paquetes por usuario:** sin paquetes no hay acceso; con ellos, solo sus herramientas. Se imponen en el servidor, no en las skills de Claude. Ver «Dar y quitar acceso».
 - **Credencial en los argumentos de `claude mcp add`:** al guardar la conexión, la cabecera `Authorization` (usuario y contraseña en base64) va como argumento de `claude` durante un instante, así que en equipos con auditoría de procesos (EDR, Sysmon, auditd) puede quedar en sus registros. Las comprobaciones con `curl` de los bloques ya la pasan por la entrada estándar. Si sistemas lo considera un riesgo, revocar la conexión tras configurar el equipo y crear otra.
 - **Elementor:** `get-template-status` solo comprueba si existen plantillas publicadas aplicables al blog, y `list-templates` lista las plantillas guardadas; ninguna lee ni modifica su contenido. Ni el plugin ni la API de WordPress editan el diseño de Elementor (se guarda en `_elementor_data`, que no está en la API). Insertar una plantilla en una entrada (`[elementor-template id="N"]`) exige el paquete *Plantillas de Elementor* y solo admite plantillas publicadas de sección, contenedor o página, así que una entrada no puede mostrar un borrador ni una plantilla privada. Quien tiene el paquete sí puede mostrar en sus entradas cualquiera de esas plantillas publicadas, también las creadas por otros: es lo que pide el CTA, y por eso va en un paquete aparte. Los demás shortcodes del contenido no los comprueba el plugin, igual que no lo hace el editor de WordPress para un Autor.
@@ -447,7 +461,7 @@ curl -sS "$MCP" -K <(auth) \
   -H "Mcp-Session-Id: $SID" -H "MCP-Protocol-Version: $PV" \
   -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 
-# 3. Listar herramientas: solo las de los paquetes del usuario (las dieciocho, con los siete paquetes)
+# 3. Listar herramientas: solo las de los paquetes del usuario (las diecinueve, con los siete paquetes)
 curl -sS "$MCP" -K <(auth) \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
   -H "Mcp-Session-Id: $SID" -H "MCP-Protocol-Version: $PV" \
@@ -530,7 +544,7 @@ Los errores de las herramientas llegan dentro de `result`, con `isError: true` y
 
 Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 
-- `tools/list` devuelve solo las herramientas de los paquetes del usuario: las dieciocho con los siete, seis solo con *Leer*. Sin paquetes, `initialize` da 403.
+- `tools/list` devuelve solo las herramientas de los paquetes del usuario: las diecinueve con los siete, seis solo con *Leer*. Sin paquetes, `initialize` da 403.
 - La contraseña de la conexión da 403 (`wp_connect_mcp_password_scope`) en `wp/v2/users/me` y en `wp/v2/posts`; una contraseña creada a mano en el perfil da 403 en el MCP.
 - Con algún paquete, una contraseña creada a mano en el perfil del mismo usuario da error (`wp_connect_mcp_api_blocked`) en `wp/v2/users/me`; quitándole todos los paquetes, vuelve a funcionar. El usuario sigue pudiendo entrar en el escritorio y ver la vista previa de sus borradores.
 - `get-current-user` devuelve `version` (la del plugin) y `password_scope: "mcp"`.
@@ -543,7 +557,8 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 - `create-post` y `update-post` responden sin `content` y con `content_hash` igual al MD5 del contenido enviado (si el agente lo copió de un fichero, sin su salto de línea final); con `return_content: true`, con el contenido.
 - `status_changed`: tras publicar desde el escritorio un borrador creado por el agente, `get-post` devuelve `via: "wordpress"` con el usuario que lo hizo; tras `update-post` con `status`, `via: "mcp"`; tras publicarse sola una programada, `via: "cron"` y `user_id: 0`. En una entrada de otro usuario no aparece.
 - Crear un borrador con `slug` y, si Yoast está activo, sus tres campos SEO; `get-post` devuelve los valores guardados.
-- `upload-media` acepta una imagen válida menor de 2 MB, permite usar su ID como `featured_image` y rechaza un archivo falso con extensión `.jpg`, un archivo mayor del límite y una imagen de otro usuario.
+- `upload-media` acepta una imagen válida menor de 2 MB, permite usar su ID como `featured_image` y rechaza un archivo falso con extensión `.jpg`, un archivo mayor del límite y una imagen de otro usuario. `file_hash` coincide con `md5sum` del archivo.
+- `prepare-upload`: el comando `curl` de la respuesta, ejecutado en la carpeta de la imagen, la sube (HTTP 201, el mismo JSON que `upload-media` y `file_hash` igual a `md5sum`); repetido, `wp_connect_mcp_upload_link_invalid`; con un archivo falso o de más de 2 MB, error (y el enlace queda gastado); con la contraseña de la conexión en lugar del token, 403; tras revocar la conexión o quitar el paquete *Escribir*, `wp_connect_mcp_upload_forbidden`; con `post_id` de otro usuario, rechazado al pedir el enlace. El registro anota la subida con el ID de la imagen.
 - Crear un borrador, leerlo, editar su título y enviarlo a la papelera funciona; desde el escritorio se puede restaurar.
 - Programar con `scheduled_date` a 10 minutos deja la entrada en `future`, y se publica sola a esa hora. El cron de WordPress solo se ejecuta cuando alguien visita el sitio, así que puede tardar algo más.
 - `update-post` con `replace`: una sustitución que aparece una vez cambia solo ese fragmento y `content_hash` coincide con el de la copia local con el mismo cambio; con una búsqueda que no aparece o aparece dos veces, error con su número y la entrada no cambia; junto a `content`, error.
@@ -579,7 +594,7 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 | `wp_connect_mcp_tags_not_found` | La etiqueta no existe y el usuario no tiene el paquete *Categorías y etiquetas*. Usar una existente o pedir el paquete. |
 | `wp_connect_mcp_replace_not_unique` | Una búsqueda de `replace` no aparece exactamente una vez en el contenido guardado (el error dice cuál y cuántas veces). Leer la entrada con `get-post` y alargar la búsqueda hasta que sea única. No se ha cambiado nada. |
 | `wp_connect_mcp_templates_not_allowed` / `wp_connect_mcp_invalid_template` | El contenido añade `[elementor-template]` sin el paquete *Plantillas de Elementor*, o con una plantilla que no está publicada, no es de sección, contenedor o página, o lleva más atributos que `id`. Usar un ID de `list-templates`. |
-| Menos de dieciocho herramientas | Es lo normal si el usuario no tiene los siete paquetes. Si los tiene, revisar el log de PHP; los errores del plugin llevan el prefijo `[wp-connect-mcp]`. |
+| Menos de diecinueve herramientas | Es lo normal si el usuario no tiene los siete paquetes. Si los tiene, revisar el log de PHP; los errores del plugin llevan el prefijo `[wp-connect-mcp]`. |
 
 ## Desarrollo
 

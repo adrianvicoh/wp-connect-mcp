@@ -16,6 +16,7 @@ use WpConnectMcp\Abilities\ListPages;
 use WpConnectMcp\Abilities\ListPosts;
 use WpConnectMcp\Abilities\ListPublishedPosts;
 use WpConnectMcp\Abilities\ListTemplates;
+use WpConnectMcp\Abilities\PrepareUpload;
 use WpConnectMcp\Abilities\SchedulePosts;
 use WpConnectMcp\Abilities\TrashPost;
 use WpConnectMcp\Abilities\UpdateMedia;
@@ -61,6 +62,7 @@ final class Grants
                 UpdatePost::NAME,
                 SchedulePosts::NAME,
                 UploadMedia::NAME,
+                PrepareUpload::NAME,
                 UpdateMedia::NAME,
             ],
         ],
