@@ -87,6 +87,7 @@ Agrupa la lista de abajo y los planes de [docs/ALTERNATIVAS.md](docs/ALTERNATIVA
 ### Lista completa
 
 - [x] Commit de la 0.4.10 (`bd051b9`) y zip `wp-connect-mcp-0.4.10.zip` (borrando el de la 0.4.9), 17/11/2026, a petición de Adrián.
+- [ ] Valorar actualizar `automattic/jetpack-autoloader` de `v6.0.3` a `v6.0.4` (visto el 17/11/2026 con `composer outdated`; `composer audit` sin vulnerabilidades). No se ha tocado `vendor/`.
 - [ ] Subir la 0.4.10 al sitio de pruebas (`wp-connect-mcp.php`, `includes/Plugin.php`, `includes/Abilities/PrepareUpload.php` y `UploadMedia.php`, `includes/Security/Grants.php` y `Guard.php`; sin cambios en `vendor/`) y probar `prepare-upload` con la lista de comprobación del README: subida con el `curl` de la respuesta y `file_hash` igual a `md5sum`, enlace repetido, archivo falso y de más de 2 MB, contraseña de la conexión en la ruta de subida (403), conexión revocada o sin *Escribir* (`wp_connect_mcp_upload_forbidden`), y que el registro anota la subida. Comprobar también que CrowdSec o el servidor web no bloquean la ruta nueva.
 - [ ] Avisar a quien mantiene `post-create-wwwarcelona` de que la petición 30 está hecha en la 0.4.10 (sin probar en el sitio): `imagenes.py mcp` puede dejar de reducir a 18 KB y subir la imagen de 1600 px con `prepare-upload` + `curl`. El `curl` no lleva la contraseña, pero sí llama a WordPress fuera de las herramientas del MCP: revisar su hook. El mismo mecanismo podría servir para el punto 12 (contenido), si lo piden.
 - [ ] Actualizar [docs/INFORME-SEGURIDAD.md](docs/INFORME-SEGURIDAD.md) y su artifact con la 0.4.10 (ruta de subida con token, primera ruta propia fuera del MCP), junto con la 0.4.8, tras probarla.
@@ -339,6 +340,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 ### 17/11/2026 (0.4.10)
 
+- Revisión de pendientes: sin peticiones nuevas en los documentos de requisitos (el último cambio es la petición 30, ya hecha). `composer audit` sin vulnerabilidades; `automattic/jetpack-autoloader` tiene la `v6.0.4` (anotado en pendientes). Sin cambios de código.
 - Commit `bd051b9` de la 0.4.10 y zip `wp-connect-mcp-0.4.10.zip` en la raíz (borrado el de la 0.4.9).
 - Leídos `../pruebas-automatizacion/modificaciones-wp-connect-mcp.md` (sin propuestas abiertas; remite a la petición 30) y `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leídos). Única petición nueva: la 30, subir imágenes sin pasar el base64 por el contexto.
 - Nueva `includes/Abilities/PrepareUpload.php` (ability y ruta REST `/wp-connect-mcp/upload`); `UploadMedia::store()` comparte la validación y añade `file_hash`; `prepare-upload` en `Plugin::ABILITIES`, en *Escribir* y con límite de 60 por hora; descripción del servidor actualizada. Versión 0.4.10. `php -l` y simulación: 31 de 31.
