@@ -15,11 +15,11 @@ return array(
 		'path'    => array( $vendorDir . '/wordpress/php-mcp-schema/src' )
 	),
 	'WP\\MCP\\' => array(
-		'version' => '0.7.1.0',
+		'version' => '0.7.2.0',
 		'path'    => array( $vendorDir . '/wordpress/mcp-adapter/includes' )
 	),
 	'Automattic\\Jetpack\\Autoloader\\' => array(
-		'version' => '6.0.3',
+		'version' => '6.0.4',
 		'path'    => array( $vendorDir . '/automattic/jetpack-autoloader/src' )
 	),
 );

@@ -8,6 +8,7 @@ use Exception;
 use WP_Error;
 use WP_Post;
 use WpConnectMcp\Abilities\CreateCategory;
+use WpConnectMcp\Abilities\PrepareContent;
 use WpConnectMcp\Security\Grants;
 
 defined('ABSPATH') || exit;
@@ -37,6 +38,10 @@ final class PostInput
             'content' => [
                 'type' => 'string',
                 'description' => 'Contenido en HTML o marcado de bloques. Se filtra con las etiquetas permitidas en entradas. Admite plantillas guardadas de Elementor de list-templates con <!-- wp:shortcode -->[elementor-template id="N"]<!-- /wp:shortcode --> (requiere el paquete «Plantillas de Elementor»).',
+            ],
+            'content_ref' => [
+                'type' => 'string',
+                'description' => 'En lugar de content: el content_ref que devuelve el envío de prepare-content (el archivo enviado con curl, sin pasarlo por el contexto). Vale 1 hora y solo para este usuario; se filtra igual que content. No se admite junto a content ni a replace.',
             ],
             'excerpt' => [
                 'type' => 'string',
@@ -105,6 +110,19 @@ final class PostInput
 
         if (array_key_exists('slug', $input)) {
             $data['post_name'] = sanitize_title($input['slug']);
+        }
+
+        if (array_key_exists('content_ref', $input)) {
+            if (array_key_exists('content', $input)) {
+                return new WP_Error('wp_connect_mcp_invalid_content_ref', 'content_ref no se admite junto a content: usa uno u otro.', ['status' => 400]);
+            }
+
+            $resolved = PrepareContent::resolve((string) $input['content_ref'], get_current_user_id());
+            if (null === $resolved) {
+                return new WP_Error('wp_connect_mcp_content_ref_invalid', 'content_ref no existe, ha caducado (vale 1 hora) o no es de este usuario. Vuelve a enviar el archivo con prepare-content.', ['status' => 404]);
+            }
+
+            $input['content'] = $resolved;
         }
 
         if (array_key_exists('content', $input)) {

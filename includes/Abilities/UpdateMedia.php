@@ -18,7 +18,7 @@ final class UpdateMedia
     {
         wp_register_ability(self::NAME, Guard::protect(self::NAME, [
             'label' => 'Editar imagen',
-            'description' => 'Cambia el texto alternativo y el título de una imagen subida por este usuario. No cambia el archivo. Con WPML y language, cambia los de la versión de la imagen en ese idioma (WPML Media Translation).',
+            'description' => 'Cambia el texto alternativo y el título de una imagen subida por este usuario. No cambia el archivo. Con WPML y language, cambia los de la versión de la imagen en ese idioma (WPML Media Translation); si aún no existe, la crea con el mismo archivo, sin duplicarlo (created: true).',
             'category' => Plugin::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
@@ -39,6 +39,7 @@ final class UpdateMedia
                     'filename' => ['type' => 'string'],
                     'alt' => ['type' => 'string'],
                     'title' => ['type' => 'string'],
+                    'created' => ['type' => 'boolean', 'description' => 'Solo con language: true si se ha creado ahora la versión de la imagen en ese idioma.'],
                 ] + Languages::outputSchema(),
                 'required' => ['id', 'url', 'filename', 'alt', 'title'],
             ],
@@ -82,11 +83,13 @@ final class UpdateMedia
             return new WP_Error('wp_connect_mcp_nothing_to_update', 'No se ha indicado ningún campo que cambiar (alt o title).', ['status' => 400]);
         }
 
+        $created = null;
         if (array_key_exists('language', $input)) {
-            $attachment = self::inLanguage($attachment, (string) $input['language']);
-            if (is_wp_error($attachment)) {
-                return $attachment;
+            $translated = self::inLanguage($attachment, (string) $input['language']);
+            if (is_wp_error($translated)) {
+                return $translated;
             }
+            [$attachment, $created] = $translated;
         }
 
         if (array_key_exists('title', $input)) {
@@ -103,21 +106,27 @@ final class UpdateMedia
             update_post_meta($attachment->ID, '_wp_attachment_image_alt', sanitize_text_field((string) $input['alt']));
         }
 
-        return Languages::decoratePost([
+        $data = [
             'id' => $attachment->ID,
             'url' => (string) wp_get_attachment_url($attachment->ID),
             'filename' => wp_basename((string) get_attached_file($attachment->ID)),
             'alt' => (string) get_post_meta($attachment->ID, '_wp_attachment_image_alt', true),
             'title' => (string) get_the_title($attachment->ID),
-        ], $attachment, static function (WP_Post $post): bool {
+        ];
+        if (null !== $created) {
+            $data['created'] = $created;
+        }
+
+        return Languages::decoratePost($data, $attachment, static function (WP_Post $post): bool {
             return current_user_can('edit_post', $post->ID);
         });
     }
 
     /**
      * Versión en ese idioma de una imagen propia (WPML Media Translation crea una por idioma, conectadas).
+     * Si aún no existe, la crea (punto 31 de post-create-wwwarcelona).
      *
-     * @return WP_Post|WP_Error
+     * @return array{0: WP_Post, 1: bool}|WP_Error La versión y si se ha creado ahora.
      */
     private static function inLanguage(WP_Post $attachment, string $language)
     {
@@ -139,15 +148,21 @@ final class UpdateMedia
         }
 
         if ($language === $group['language']) {
-            return $attachment;
+            return [$attachment, false];
         }
 
-        $translated = isset($group['items'][$language]) ? get_post($group['items'][$language]['id']) : null;
+        if (!isset($group['items'][$language])) {
+            $translated = self::createTranslation($attachment, $group, $language);
+
+            return is_wp_error($translated) ? $translated : [$translated, true];
+        }
+
+        $translated = get_post($group['items'][$language]['id']);
         if (!$translated instanceof WP_Post || 'attachment' !== $translated->post_type) {
             return new WP_Error(
                 'wp_connect_mcp_media_translation_missing',
-                sprintf('La imagen %d no tiene versión en "%s". WPML Media Translation la crea al traducir la entrada que la usa, o desde WPML → Traducción de medios.', $attachment->ID, $language),
-                ['status' => 404]
+                sprintf('La versión en "%s" de la imagen %d no es un medio válido. Revísala en WPML → Traducción de medios.', $language, $attachment->ID),
+                ['status' => 409]
             );
         }
 
@@ -159,7 +174,67 @@ final class UpdateMedia
             );
         }
 
-        return $translated;
+        return [$translated, false];
+    }
+
+    /**
+     * Crea la versión en otro idioma de una imagen propia como hace WPML Media Translation: otro adjunto del
+     * mismo usuario que apunta al mismo archivo (no lo copia), conectado al grupo de traducción del original.
+     *
+     * @param array{trid: int, language: string, items: array<string, array{id: int, source: string|null, translation_id: int}>} $group
+     * @return WP_Post|WP_Error
+     */
+    private static function createTranslation(WP_Post $attachment, array $group, string $language)
+    {
+        $type = Languages::postType('attachment');
+        $file = (string) get_post_meta($attachment->ID, '_wp_attached_file', true);
+        if ('' === $file) {
+            return new WP_Error('wp_connect_mcp_media_translation_failed', sprintf('La imagen %d no tiene archivo asociado.', $attachment->ID), ['status' => 409]);
+        }
+
+        // Idioma de origen del grupo: el del elemento que no es traducción de otro.
+        $source = $group['language'];
+        foreach ($group['items'] as $code => $item) {
+            if (null === $item['source']) {
+                $source = (string) $code;
+                break;
+            }
+        }
+
+        $id = Languages::run($language, static function () use ($attachment) {
+            return wp_insert_attachment(wp_slash([
+                'post_title' => $attachment->post_title,
+                'post_content' => $attachment->post_content,
+                'post_excerpt' => $attachment->post_excerpt,
+                'post_mime_type' => $attachment->post_mime_type,
+                'post_author' => get_current_user_id(),
+                'post_status' => 'inherit',
+                'guid' => $attachment->guid,
+            ]), false, 0, true);
+        });
+        if (is_wp_error($id) || !$id) {
+            return is_wp_error($id) ? $id : new WP_Error('wp_connect_mcp_media_translation_failed', 'No se ha podido crear la versión de la imagen.', ['status' => 500]);
+        }
+
+        update_post_meta((int) $id, '_wp_attached_file', $file);
+        $metadata = wp_get_attachment_metadata($attachment->ID);
+        if ($metadata) {
+            update_post_meta((int) $id, '_wp_attachment_metadata', $metadata);
+        }
+
+        $connected = Languages::connect((int) $id, $type, $group['trid'], $language, $source);
+        Languages::forget($attachment->ID, $type);
+        if (!$connected) {
+            return new WP_Error(
+                'wp_connect_mcp_media_translation_failed',
+                sprintf('Se ha creado la imagen %d, pero WPML no la ha conectado como versión en "%s" de la imagen %d. Revísala en WPML → Traducción de medios.', (int) $id, $language, $attachment->ID),
+                ['status' => 500]
+            );
+        }
+
+        $translated = get_post((int) $id);
+
+        return $translated instanceof WP_Post ? $translated : new WP_Error('wp_connect_mcp_media_translation_failed', 'No se ha podido crear la versión de la imagen.', ['status' => 500]);
     }
 
     /**

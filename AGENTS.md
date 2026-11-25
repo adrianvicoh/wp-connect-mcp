@@ -26,30 +26,20 @@
   ```
 - Verificación: `php -l` de los ficheros tocados y, en un WordPress de pruebas, `tools/list` y `tools/call` contra `/wp-json/wp-connect-mcp/mcp`. Los pasos con `curl` (sesión, cabeceras) y la lista de comprobación están en la sección «Probar con curl» del README.
 - En comandos de prueba y documentación no depender de herramientas que haya que instalar (`jq` y similares): usar solo `curl` y `php -r` para leer el JSON.
-- La forma principal de conectar Claude Code es la página **Herramientas → Conectar con Claude** (`includes/Admin/ConnectPage.php`). Al tocarla:
+- La forma de conectar Claude Code es la página **Herramientas → Conectar con Claude** (`includes/Admin/ConnectPage.php`), con el código de un solo uso de `includes/Admin/ConnectCode.php` (desde la 0.5.0, a petición de Adrián: punto 33 de `post-create-wwwarcelona`). Al tocarla:
   - las instrucciones de la página y las del README («Conectar Claude Code desde el escritorio») deben decir lo mismo;
-  - **los comandos de la terminal no llevan nunca la contraseña.** La página da dos bloques, en pestañas: Mac y Linux (`UNIX_BLOCK`) y Windows PowerShell (`WINDOWS_BLOCK`), con el sitio, el endpoint, el nombre de la conexión y el usuario ya puestos. Piden la contraseña al ejecutarse, sin mostrarla, y la comprueban antes de guardar nada. Siguen las mismas reglas que los bloques del README (ver abajo) y hacen lo mismo que ellos, sin preguntar el sitio ni el usuario: si se cambia uno de los cuatro, revisar los otros;
-  - la tercera pestaña, *Claude Code (chat)* (`CLAUDE_PROMPT`, desde la 0.4.11, a petición de Adrián), es la única que lleva el usuario y la contraseña, para pegarla en el chat de Claude Code: debe avisar de que la contraseña queda en el historial de la conversación, no abrirse sola y hacer lo mismo que los bloques (comprobar con `initialize`, preguntar antes de sustituir y `claude mcp add --transport http --scope user`). Si se cambian los bloques, revisarla también;
-  - los valores que se insertan en los bloques solo pueden llevar caracteres que no interpreten bash ni PowerShell entre comillas dobles (`createConnection()` lo comprueba antes de crear la contraseña);
-  - la contraseña se muestra aparte, una sola vez, con su botón «Copiar» y el aviso de no pegarla en ningún chat, y no se guarda;
-  - la página muestra siempre con qué usuario y rol se crea la conexión (antes de pulsar y al crearla): Claude actúa en su nombre. Exige marcar la casilla de confirmación (comprobada también en el servidor) y avisa si el usuario tiene `edit_others_posts`;
-  - solo crea la conexión si el usuario tiene algún paquete (comprobado también en `createConnection()`) y si las contraseñas de aplicación están disponibles;
-  - todo texto que se imprima se escapa (`esc_html`, `esc_textarea`, `esc_url`);
-  - el formulario lleva nonce;
-  - si se cambia el formato del nombre de la conexión (`wp-connect-mcp-<dominio>`), cambiarlo también en los bloques de terminal del README;
-  - tras tocar los bloques, probar sus caminos de error como los del README: extraer de la página generada el cuerpo del bloque de Mac y Linux (sin la primera y la última línea), quitar `</dev/tty` y pasar las respuestas por tubería, con un servidor local (`php -S`) y un `claude` simulado.
-- La alternativa son los **bloques para copiar y pegar** de la sección «Alternativa: desde la terminal» del README: uno para Linux y macOS, otro para Windows (PowerShell). **No crear ficheros ejecutables para usuarios finales.** Los usan personas no técnicas:
-  - pedir siempre los datos de forma interactiva y confirmar el sitio (nombre y dirección) antes de seguir;
-  - mensajes en español llano, que digan qué hacer;
-  - validar usuario, contraseña y plugin antes de guardar nada;
-  - sin dependencias aparte de `curl`/`claude` (Unix) o PowerShell/`claude` (Windows). No usar `php` ni `jq` en estos bloques: macOS no trae PHP;
-  - validar contra el MCP (`initialize`), no contra `wp/v2`: la contraseña del plugin da 403 fuera del MCP. Tratar el 403 como «sin acceso»;
-  - la contraseña nunca como argumento de `curl`: pasarla por la entrada estándar (`printf 'user = "%s:%s"\n' … | curl -K - …`). En la documentación para técnicos, `-K <(auth)`;
-  - rechazar direcciones `http://` salvo `localhost`;
-  - Unix: dentro de `bash <<'EOF' … EOF` con `read … </dev/tty`, para que funcione también en zsh;
-  - Windows: todo dentro de `& { … }` y `return` en lugar de `exit`, para no cerrar la ventana. Válido en PowerShell 5.1 y 7.
-
-  Los dos bloques hacen lo mismo: si se cambia uno, cambiar el otro. Tras tocarlos, probar los caminos de error con datos falsos (en Unix, quitando `</dev/tty` y pasando las respuestas por tubería).
+  - **la página no muestra nunca la contraseña ni la crea:** «Crear conexión» guarda un código aleatorio (solo su huella, 10 minutos, ligado al usuario) y da un único texto para pegar en Claude Code (`CLAUDE_PROMPT`). La contraseña la crea la ruta `/connect` al canjear el código, que se borra antes de seguir (un solo uso) y vuelve a comprobar paquetes, `edit_posts` y que las contraseñas de aplicación están disponibles. Nada de bloques de terminal ni de textos con la contraseña;
+  - el comando del texto (`bash <<'EOF' … EOF`) no imprime nunca la credencial: la pasa a `curl` por la entrada estándar (`-K -`), la comprueba con `initialize`, para sin gastar el código si ya existe la conexión (`YA_EXISTE`, y Claude pregunta antes de sustituir con `REPLACE="si"`) y la guarda con `claude mcp add --transport http --scope user`. Mensajes en español llano. Sin dependencias aparte de `claude`, `curl` y `sed` (nada de `php` ni `jq`: macOS no trae PHP);
+  - los valores que se insertan en el texto solo pueden llevar caracteres que no interprete bash entre comillas dobles (`createConnection()` lo comprueba antes de crear el código);
+  - la página muestra siempre con qué usuario y rol se crea la conexión (antes de pulsar y al crear el texto): Claude actúa en su nombre. Exige marcar la casilla de confirmación (comprobada también en el servidor) y avisa si el usuario tiene `edit_others_posts`;
+  - solo crea el código si el usuario tiene algún paquete (comprobado también en `createConnection()` y al canjearlo) y si las contraseñas de aplicación están disponibles;
+  - «Renovar» y «Revocar» (`Security/Connections.php`) solo actúan sobre conexiones del propio usuario con `APP_ID`, con nonce; renovar exige algún paquete. La caducidad (30 días, filtro `wp_connect_mcp_connection_days`) se comprueba al autenticar, y las conexiones anteriores a la 0.5.0 la reciben en su primer uso;
+  - todo texto que se imprima se escapa (`esc_html`, `esc_attr`, `esc_textarea`, `esc_url`);
+  - los formularios llevan nonce;
+  - si se cambia el formato del nombre de la conexión (`wp-connect-mcp-<dominio>`), cambiarlo también en el README;
+  - tras tocar el texto, probar sus caminos con un servidor local (`php -S`) que imite `/connect` y el MCP y un `claude` simulado: correcto, código gastado, sin acceso, sin plugin, sin red, conexión existente (con y sin `REPLACE="si"`), `claude mcp add` que falla y MCP que rechaza la credencial. Comprobar que la credencial no sale nunca en la salida.
+- **No crear ficheros ejecutables para usuarios finales.** Desde la 0.5.0 no hay bloques de terminal: la página ya no muestra la contraseña y las creadas a mano no entran en el MCP.
+- Las rutas REST propias (`/connect`, `/upload`, `/content`) solo aceptan su token o código de un solo uso, guardado como huella; la contraseña de la conexión da 403 en ellas (`ApplicationPasswordScope::restrictRoute()`). Una ruta nueva exige revisar eso y anotarla en «Seguridad y limitaciones conocidas» del README y en el informe de seguridad.
 - Los comandos de la documentación deben poder pegarse tal cual. Nada de huecos tipo `<sitio>`: en bash, `<` es una redirección y el comando falla. Los datos variables se piden con `read`.
 - **El repositorio remoto es público.** No escribir en él el dominio del sitio de pruebas ni de clientes, credenciales o datos personales: decir «el sitio de pruebas» y usar `example.com` en los ejemplos.
 - Nunca escribir Application Passwords en ficheros del repositorio ni en comandos que queden en el historial. Para comprobar una conexión de Claude Code, leer la cabecera de `~/.claude.json` dentro de `php -r` y mostrar solo el usuario, nunca la contraseña.

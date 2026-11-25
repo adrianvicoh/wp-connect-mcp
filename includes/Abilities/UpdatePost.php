@@ -63,8 +63,8 @@ final class UpdatePost
         }
 
         if (array_key_exists('replace', $input)) {
-            if (array_key_exists('content', $input)) {
-                return new WP_Error('wp_connect_mcp_invalid_replace', 'replace no se admite junto a content: usa uno u otro.', ['status' => 400]);
+            if (array_key_exists('content', $input) || array_key_exists('content_ref', $input)) {
+                return new WP_Error('wp_connect_mcp_invalid_replace', 'replace no se admite junto a content ni content_ref: usa uno u otro.', ['status' => 400]);
             }
 
             $content = ContentReplace::apply($post->post_content, $input['replace']);

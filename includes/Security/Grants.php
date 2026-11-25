@@ -16,6 +16,7 @@ use WpConnectMcp\Abilities\ListPages;
 use WpConnectMcp\Abilities\ListPosts;
 use WpConnectMcp\Abilities\ListPublishedPosts;
 use WpConnectMcp\Abilities\ListTemplates;
+use WpConnectMcp\Abilities\PrepareContent;
 use WpConnectMcp\Abilities\PrepareUpload;
 use WpConnectMcp\Abilities\SchedulePosts;
 use WpConnectMcp\Abilities\TrashPost;
@@ -56,13 +57,14 @@ final class Grants
         ],
         'posts-escritura' => [
             'label' => 'Escribir',
-            'description' => 'Crear, editar, programar y publicar sus entradas (según su rol), y subir sus imágenes y cambiar su texto alternativo.',
+            'description' => 'Crear, editar, programar y publicar sus entradas (según su rol), enviar su contenido desde un archivo, y subir sus imágenes y cambiar su texto alternativo.',
             'abilities' => [
                 CreatePost::NAME,
                 UpdatePost::NAME,
                 SchedulePosts::NAME,
                 UploadMedia::NAME,
                 PrepareUpload::NAME,
+                PrepareContent::NAME,
                 UpdateMedia::NAME,
             ],
         ],

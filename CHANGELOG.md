@@ -2,6 +2,18 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.0 (sin publicar)
+
+Puntos 33, 12 y 31 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (reunión del 24/11/2026 y piloto de la web de la agencia del 19 al 23/11/2026), a petición de Adrián.
+
+- **Conectar sin que la contraseña pase por el chat** (punto 33). *Herramientas → Conectar con Claude* ya no muestra la contraseña ni da bloques de terminal: da un único texto para pegar en Claude Code con un **código de un solo uso** (10 minutos). El comando del texto lo canjea en la ruta nueva **`/wp-json/wp-connect-mcp/connect`**, que crea entonces la contraseña de aplicación y la devuelve, y la guarda con `claude mcp add` sin mostrarla. Si el texto queda en un historial o en un acta, ya no sirve. **Cambia la forma de conectar:** se quitan las pestañas *Mac y Linux*, *Windows (PowerShell)* y *Claude Code (chat)*, y los bloques «Alternativa: desde la terminal» del README.
+- **Caducidad, renovar y revocar** (punto 33). Las conexiones caducan a los 30 días de crearse o renovarse (filtro `wp_connect_mcp_connection_days`; 0, sin caducidad): caducada, el MCP responde 401 `wp_connect_mcp_connection_expired` y sus enlaces de subida dejan de valer. Las que ya existen reciben los 30 días desde su primer uso tras actualizar. La tabla «Tus conexiones con Claude» muestra la caducidad y tiene botones **Renovar** y **Revocar**.
+- **Nueva herramienta `prepare-content`** (punto 12; paquete *Escribir*, ampliado; 60 por hora): enlace de un solo uso para enviar el HTML de una entrada con `curl` a la ruta nueva **`/wp-json/wp-connect-mcp/content`**, sin pasarlo por el contexto del agente. El envío devuelve `content_ref` (1 hora, solo para ese usuario), que `create-post`, `update-post` y `create-translation` aceptan en lugar de `content`. Sustituye a la receta «Enviar el contenido desde un archivo», que necesitaba la contraseña.
+- **`update-media` con `language` crea la versión de la imagen en ese idioma si aún no existe** (punto 31): otro adjunto que apunta al mismo archivo, sin copiarlo, conectado en WPML, y responde `created: true`. Sin probar con un WPML real.
+- `prepare-upload` comparte con `prepare-content` los enlaces de un solo uso (`Support/UploadLink.php`) y también los anula si la conexión ha caducado.
+- **Dependencias:** `wordpress/mcp-adapter` de `v0.7.1` a `v0.7.2` y `automattic/jetpack-autoloader` de `v6.0.3` a `v6.0.4`. Con la 0.7.2, el adapter valida la entrada contra el esquema antes del `permission_callback`: una llamada con datos mal formados recibe el error del esquema antes que `Permission denied`. El plugin no usa los filtros `mcp_adapter_pre_*` afectados. `composer audit` sin vulnerabilidades.
+- Punto 32 (error crítico con Autor y Editor en la web de la agencia): revisado el código sin encontrar un error que dependa del rol; queda por reproducir en el sitio.
+
 ## 0.4.11 (sin publicar)
 
 Pedido por Adrián el 17/11/2026: conectar sin usar la terminal.

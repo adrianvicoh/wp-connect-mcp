@@ -2,160 +2,84 @@
 
 namespace WpConnectMcp\Admin;
 
-use WP_Application_Passwords;
 use WP_Error;
 use WP_User;
 use WpConnectMcp\Plugin;
+use WpConnectMcp\Security\Connections;
 use WpConnectMcp\Security\Grants;
 
 defined('ABSPATH') || exit;
 
 /**
- * Herramientas → Conectar con Claude: crea una Application Password para el usuario actual,
- * la muestra aparte y da un bloque por sistema (Mac/Linux y PowerShell) que la pide, la comprueba
- * y registra la conexión en Claude Code. Los bloques no llevan la contraseña.
- * La pestaña «Claude Code (chat)» da además un texto para pegar en Claude Code con el usuario y la
- * contraseña ya puestos, para que el propio Claude la compruebe y registre la conexión.
+ * Herramientas → Conectar con Claude: da un texto para pegar en Claude Code con un código de un solo uso
+ * (ConnectCode). Claude ejecuta el comando del texto, que cambia el código por la credencial y la guarda con
+ * `claude mcp add` sin mostrarla. La página no muestra nunca la contraseña de aplicación.
+ * También lista las conexiones del usuario, con su caducidad, y permite renovarlas o revocarlas.
  */
 final class ConnectPage
 {
     public const SLUG = 'wp-connect-mcp';
 
     /**
-     * Identifica las Application Passwords creadas desde esta página.
+     * Identifica las Application Passwords creadas por el plugin.
      */
     public const APP_ID = '6f1c2b9e-4d7a-4e3b-9a58-0c2d7e1f4b36';
 
     private const ACTION = 'wp_connect_mcp_create';
+    private const MANAGE = 'wp_connect_mcp_manage';
     private const CAPABILITY = 'edit_posts';
 
     /**
-     * Bloques para la terminal. __SITE__, __MCP__, __NAME__ y __USER__ se sustituyen al crear la conexión.
-     * Hacen lo mismo que los del README («Alternativa: desde la terminal»), con el sitio y el usuario ya puestos.
+     * Texto para pegar en Claude Code. Lleva el código de un solo uso, nunca la contraseña.
+     * __SITE__, __MCP__, __NAME__, __USER__, __CONNECT__, __HEADER__, __CODE__ y __UNTIL__ se sustituyen al
+     * crear la conexión, con valores que no interpreta bash entre comillas dobles (createConnection()).
      */
-    private const UNIX_BLOCK = <<<'BASH'
+    private const CLAUDE_PROMPT = <<<'PROMPT'
+Conecta este Claude Code con mi WordPress (__SITE__) mediante WP Connect MCP, con el usuario __USER__. Este texto me lo ha dado la página «Herramientas → Conectar con Claude» del sitio. Lleva un código de un solo uso (vale hasta las __UNTIL__), no la contraseña.
+
+Ejecuta este comando tal cual con la herramienta Bash, sin cambiar nada más que REPLACE, y explícame el resultado en lenguaje llano:
+
 bash <<'EOF'
-SITE="__SITE__"
+REPLACE="no"
+CODE="__CODE__"
+CONNECT="__CONNECT__"
 MCP="__MCP__"
 NAME="__NAME__"
 WP_USER="__USER__"
-fallo() { printf '\n❌ %s\n' "$1"; [ -n "${2:-}" ] && printf '   %s\n' "$2"; exit 1; }
-si() { case "$1" in s|S|si|sí|Si|Sí|SI|SÍ) return 0 ;; *) return 1 ;; esac; }
-command -v claude >/dev/null 2>&1 || fallo "No se encuentra Claude Code en este equipo." "Instálalo primero y vuelve a pegar este bloque."
-echo "Conectar Claude Code con $SITE (usuario $WP_USER)"
-echo "-------------------------------------------"
-read -r -s -p "Pega la contraseña de aplicación que muestra la página (no se verá): " WP_APP_PASS </dev/tty; echo
-WP_APP_PASS=$(printf '%s' "$WP_APP_PASS" | tr -d '[:space:]')
-[ -n "$WP_APP_PASS" ] || fallo "No has pegado la contraseña de aplicación." "Cópiala de la página con su botón «Copiar» y vuelve a pegar este bloque."
-echo "Comprobando la contraseña…"
-RESP=$(printf 'user = "%s:%s"\n' "$WP_USER" "$WP_APP_PASS" | curl -sS --max-time 20 -K - -w '\n%{http_code}' "$MCP" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"conectar-claude","version":"1.0"}}}' 2>/dev/null)
-CODE=${RESP##*$'\n'}
-case "$CODE" in
-  200) ;;
-  000) fallo "No se puede conectar con $SITE." "Revisa que tengas internet y vuelve a pegar este bloque." ;;
-  401) fallo "La contraseña de aplicación no es correcta." "Cópiala otra vez de la página con el botón «Copiar». Si ya no se ve, crea otra conexión." ;;
-  403) fallo "Tu usuario no tiene acceso a Claude en este sitio." "Pide a un administrador que te lo dé en Usuarios → Acceso de Claude y crea otra conexión." ;;
-  404) fallo "El sitio no tiene el plugin WP Connect MCP activo." "Pide a soporte técnico que lo active." ;;
-  *)   fallo "El sitio ha respondido con un error ($CODE)." "Pide ayuda a soporte técnico y diles este número." ;;
-esac
-case "$RESP" in
-  *'"WP Connect MCP"'*) echo "✅ Contraseña correcta." ;;
-  *) fallo "El sitio no tiene el plugin WP Connect MCP activo." "Pide a soporte técnico que lo active." ;;
-esac
-if claude mcp get "$NAME" >/dev/null 2>&1; then
-  read -r -p "Este sitio ya estaba conectado. ¿Quieres sustituir la conexión? (s/n): " OK </dev/tty
-  si "$OK" || { echo "No se ha cambiado nada."; exit 0; }
-  claude mcp remove "$NAME" >/dev/null 2>&1
+fallo() { printf 'ERROR: %s\n' "$1"; exit 1; }
+command -v claude >/dev/null 2>&1 || fallo "No se encuentra Claude Code (claude) en la terminal."
+command -v curl >/dev/null 2>&1 || fallo "No se encuentra curl en la terminal."
+if claude mcp get "$NAME" >/dev/null 2>&1 && [ "$REPLACE" != "si" ]; then
+  echo "YA_EXISTE: ya hay una conexión llamada $NAME. No se ha cambiado nada y el código sigue sin usar."; exit 0
 fi
-AUTH=$(printf '%s' "$WP_USER:$WP_APP_PASS" | base64 | tr -d '\n')
-claude mcp add --transport http --scope user "$NAME" "$MCP" --header "Authorization: Basic $AUTH" >/dev/null \
-  || fallo "Claude Code no ha podido guardar la conexión." "Pide ayuda a soporte técnico."
-echo
-echo "✅ Listo. $SITE está conectado en Claude Code como «$NAME»."
-echo "   1. Abre una sesión nueva de Claude Code (las que ya estaban abiertas no lo verán)."
-echo "   2. Pregúntale: «¿Con qué usuario estás conectado a WordPress?». Debe decir $WP_USER."
-echo "      (En la terminal, /mcp también muestra «$NAME» como conectado; en la app de escritorio, no.)"
+RESP=$(curl -sS --max-time 20 -X POST -w '\n%{http_code}' "$CONNECT" -H "__HEADER__: $CODE" 2>/dev/null)
+STATUS=${RESP##*$'\n'}
+case "$STATUS" in
+  200) ;;
+  000) fallo "No se puede conectar con el sitio. Revisa la conexión a internet." ;;
+  401) fallo "El código ya se ha usado o ha caducado (dura 10 minutos). Crea otra conexión en la página." ;;
+  403) fallo "Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en Usuarios → Acceso de Claude." ;;
+  404) fallo "El sitio no tiene activa esta versión de WP Connect MCP. Pide a soporte técnico que la actualice." ;;
+  *) fallo "El sitio ha respondido con un error ($STATUS). Pide ayuda a soporte técnico y diles este número." ;;
+esac
+AUTH=$(printf '%s' "${RESP%$'\n'*}" | sed -n 's/.*"authorization":"\(Basic [^"]*\)".*/\1/p' | sed 's#\\/#/#g')
+[ -n "$AUTH" ] || fallo "La respuesta del sitio no es la esperada. Pide ayuda a soporte técnico."
+INIT=$(printf 'header = "Authorization: %s"\n' "$AUTH" | curl -sS --max-time 20 -K - -w '\n%{http_code}' "$MCP" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"conectar-claude","version":"1.0"}}}' 2>/dev/null)
+case "$INIT" in
+  *'"WP Connect MCP"'*) ;;
+  *) fallo "La conexión se ha creado, pero el MCP no responde (${INIT##*$'\n'}). Revócala en la página y pide ayuda a soporte técnico." ;;
+esac
+if [ "$REPLACE" = "si" ]; then claude mcp remove "$NAME" >/dev/null 2>&1; fi
+claude mcp add --transport http --scope user "$NAME" "$MCP" --header "Authorization: $AUTH" >/dev/null 2>&1 \
+  || fallo "Claude Code no ha podido guardar la conexión. Revócala en la página y pide ayuda a soporte técnico."
+echo "OK: conexión $NAME guardada en Claude Code con el usuario $WP_USER."
 EOF
-BASH;
 
-    private const WINDOWS_BLOCK = <<<'POWERSHELL'
-& {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-  $site = "__SITE__"
-  $mcp = "__MCP__"
-  $name = "__NAME__"
-  $user = "__USER__"
-  function Fallo($msg, $hint) { Write-Host ""; Write-Host "ERROR: $msg" -ForegroundColor Red; if ($hint) { Write-Host "   $hint" } }
-  function Si($r) { return ("$r".Trim() -match '^(s|si|sí)$') }
-  if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Fallo "No se encuentra Claude Code en este equipo." "Instálalo primero y vuelve a pegar este bloque."; return }
-  Write-Host "Conectar Claude Code con $site (usuario $user)"
-  Write-Host "-------------------------------------------"
-  $sec = Read-Host "Pega la contraseña de aplicación que muestra la página (no se verá)" -AsSecureString
-  $pass = (New-Object Net.NetworkCredential('', $sec)).Password -replace '\s', ''
-  if (-not $pass) { Fallo "No has pegado la contraseña de aplicación." "Cópiala de la página con su botón «Copiar» y vuelve a pegar este bloque."; return }
-  $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($user + ':' + $pass))
-  $headers = @{ Authorization = "Basic $auth"; Accept = "application/json, text/event-stream" }
-  $body = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"conectar-claude","version":"1.0"}}}'
-  Write-Host "Comprobando la contraseña..."
-  $init = $null
-  try { $init = Invoke-RestMethod -Method Post -Uri $mcp -Headers $headers -ContentType "application/json" -Body $body -TimeoutSec 20 -UseBasicParsing }
-  catch {
-    $code = 0; if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode }
-    if ($code -eq 0) { Fallo "No se puede conectar con $site." "Revisa que tengas internet y vuelve a pegar este bloque." }
-    elseif ($code -eq 401) { Fallo "La contraseña de aplicación no es correcta." "Cópiala otra vez de la página con el botón «Copiar». Si ya no se ve, crea otra conexión." }
-    elseif ($code -eq 403) { Fallo "Tu usuario no tiene acceso a Claude en este sitio." "Pide a un administrador que te lo dé en Usuarios -> Acceso de Claude y crea otra conexión." }
-    elseif ($code -eq 404) { Fallo "El sitio no tiene el plugin WP Connect MCP activo." "Pide a soporte técnico que lo active." }
-    else { Fallo "El sitio ha respondido con un error ($code)." "Pide ayuda a soporte técnico y diles este número." }
-    return
-  }
-  if ($init.result.serverInfo.name -ne "WP Connect MCP") { Fallo "El sitio no tiene el plugin WP Connect MCP activo." "Pide a soporte técnico que lo active."; return }
-  Write-Host "OK: contraseña correcta." -ForegroundColor Green
-  claude mcp get $name *> $null
-  if ($LASTEXITCODE -eq 0) {
-    if (-not (Si (Read-Host "Este sitio ya estaba conectado. ¿Quieres sustituir la conexión? (s/n)"))) { Write-Host "No se ha cambiado nada."; return }
-    claude mcp remove $name *> $null
-  }
-  claude mcp add --transport http --scope user $name $mcp --header "Authorization: Basic $auth" *> $null
-  if ($LASTEXITCODE -ne 0) { Fallo "Claude Code no ha podido guardar la conexión." "Pide ayuda a soporte técnico."; return }
-  Write-Host ""
-  Write-Host "Listo. $site está conectado en Claude Code como «$name»." -ForegroundColor Green
-  Write-Host "   1. Abre una sesión nueva de Claude Code (las que ya estaban abiertas no lo verán)."
-  Write-Host "   2. Pregúntale: «¿Con qué usuario estás conectado a WordPress?». Debe decir $user."
-  Write-Host "      (En la terminal, /mcp también muestra «$name» como conectado; en la app de escritorio, no.)"
-}
-POWERSHELL;
+- Si responde YA_EXISTE, pregúntame si sustituyo la conexión que ya hay. Si digo que sí, ejecuta el mismo comando con REPLACE="si"; si digo que no, no hagas nada más.
+- Si responde ERROR, dime el mensaje y para: no lo intentes de otra forma.
+- Si responde OK, dime que abra una sesión nueva de Claude Code (esta no verá la conexión) y que le pregunte con qué usuario está conectado a WordPress: debe decir __USER__.
 
-    /**
-     * Texto para pegar en el chat de Claude Code. Lleva el usuario y la contraseña: __PASS__ es la contraseña
-     * en grupos y __AUTH__ la cabecera Basic ya calculada, para que Claude no tenga que codificarla.
-     * Hace lo mismo que los bloques de la terminal.
-     */
-    private const CLAUDE_PROMPT = <<<'PROMPT'
-Conecta este Claude Code con mi WordPress (__SITE__) mediante WP Connect MCP. Estos datos me los ha dado la página «Herramientas → Conectar con Claude» del sitio:
-
-- Sitio: __SITE__
-- Dirección del MCP: __MCP__
-- Nombre de la conexión: __NAME__
-- Usuario de WordPress: __USER__
-- Contraseña de aplicación: __PASS__
-
-Haz solo esto, paso a paso, y explícamelo en lenguaje llano:
-
-1. Comprueba que Claude Code está disponible en la terminal con `claude --version`.
-2. Comprueba la contraseña con esta única petición:
-   curl -sS --max-time 20 -w '\nHTTP %{http_code}\n' "__MCP__" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -H "Authorization: Basic __AUTH__" -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"conectar-claude","version":"1.0"}}}'
-   - HTTP 200 y la respuesta dice «WP Connect MCP»: sigue.
-   - HTTP 401: la contraseña no es correcta; hay que crear otra conexión en la página.
-   - HTTP 403: el usuario no tiene acceso a Claude en el sitio; lo da un administrador en Usuarios → Acceso de Claude.
-   - HTTP 404, o la respuesta no dice «WP Connect MCP»: el sitio no tiene el plugin activo.
-   - Sin respuesta: no hay conexión con el sitio.
-   En cualquiera de estos errores, para, dime qué pasa y no guardes nada.
-3. Si `claude mcp get __NAME__` encuentra ya una conexión con ese nombre, pregúntame antes de sustituirla; si digo que sí, quítala con `claude mcp remove __NAME__`.
-4. Guarda la conexión con:
-   claude mcp add --transport http --scope user __NAME__ "__MCP__" --header "Authorization: Basic __AUTH__"
-5. Dime que abra una sesión nueva de Claude Code (esta no verá la conexión) y que le pregunte con qué usuario está conectado a WordPress: debe decir __USER__.
-
-No repitas la contraseña en tus respuestas, no la guardes en ningún archivo y no uses otras conexiones ni herramientas de WordPress para esto.
+No muestres la cabecera Authorization, no leas la configuración de Claude Code para buscarla, no la guardes en ningún archivo y no uses otras conexiones ni herramientas de WordPress para esto.
 PROMPT;
 
     public static function register(): void
@@ -186,8 +110,12 @@ PROMPT;
 
         $user = wp_get_current_user();
         $result = null;
+        $notice = null;
 
-        if ('POST' === ($_SERVER['REQUEST_METHOD'] ?? '') && isset($_POST['_wpnonce']) && wp_is_application_passwords_available_for_user($user)) {
+        if ('POST' === ($_SERVER['REQUEST_METHOD'] ?? '') && isset($_POST['wp_connect_mcp_op'])) {
+            check_admin_referer(self::MANAGE);
+            $notice = self::manage($user);
+        } elseif ('POST' === ($_SERVER['REQUEST_METHOD'] ?? '') && isset($_POST['_wpnonce']) && wp_is_application_passwords_available_for_user($user)) {
             check_admin_referer(self::ACTION);
             $result = self::createConnection($user);
         }
@@ -195,6 +123,12 @@ PROMPT;
         echo '<div class="wrap">';
         echo '<h1>' . esc_html__('Conectar con Claude', 'wp-connect-mcp') . '</h1>';
         echo '<p>' . esc_html__('Conecta Claude Code con este sitio para que pueda consultar categorías y plantillas, crear y editar entradas, completar Yoast, subir imágenes, programar, publicar y enviar a la papelera. Solo modifica, publica y borra contenido creado con tu usuario, solo publica o sube archivos si tu rol lo permite y solo usa las herramientas que un administrador te haya dado.', 'wp-connect-mcp') . '</p>';
+
+        if (is_wp_error($notice)) {
+            printf('<div class="notice notice-error"><p>%s</p></div>', esc_html($notice->get_error_message()));
+        } elseif (is_string($notice)) {
+            printf('<div class="notice notice-success"><p>%s</p></div>', esc_html($notice));
+        }
 
         if (!wp_is_application_passwords_available_for_user($user)) {
             self::renderUnavailable();
@@ -224,7 +158,7 @@ PROMPT;
     }
 
     /**
-     * @return array{server: string, revoked: int, password: string, unix: string, windows: string, claude: string}|WP_Error
+     * @return array{server: string, until: string, claude: string}|WP_Error
      */
     private static function createConnection(WP_User $user)
     {
@@ -236,47 +170,63 @@ PROMPT;
             return new WP_Error('wp_connect_mcp_no_access', __('Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé.', 'wp-connect-mcp'));
         }
 
-        $endpoint = self::endpoint();
-
-        // Estos valores van dentro de los comandos entre comillas dobles: solo caracteres que no interpreten bash, PowerShell
-        // ni cmd.exe (en Windows, claude suele ser un claude.cmd).
+        // Estos valores van dentro del comando entre comillas dobles: solo caracteres que no interprete bash.
         $site = home_url();
+        $endpoint = self::endpoint();
+        $connect = ConnectCode::url();
         $url = '#^https?://[A-Za-z0-9._~:/?=+-]+$#';
-        if (!preg_match('/^[A-Za-z0-9 _.@-]+$/', $user->user_login) || !preg_match($url, $endpoint) || !preg_match($url, $site)) {
-            return new WP_Error('wp_connect_mcp_unsafe_value', __('El nombre de usuario o la dirección del sitio tienen caracteres que el comando no admite. Usa los bloques de la terminal del README o pide ayuda a soporte técnico.', 'wp-connect-mcp'));
+        if (!preg_match('/^[A-Za-z0-9 _.@-]+$/', $user->user_login) || !preg_match($url, $endpoint) || !preg_match($url, $site) || !preg_match($url, $connect)) {
+            return new WP_Error('wp_connect_mcp_unsafe_value', __('El nombre de usuario o la dirección del sitio tienen caracteres que el comando no admite. Pide ayuda a soporte técnico.', 'wp-connect-mcp'));
         }
 
-        $revoked = empty($_POST['wp_connect_mcp_revoke_previous']) ? 0 : Grants::revokeConnections((int) $user->ID, (int) $user->ID);
-
-        $created = WP_Application_Passwords::create_new_application_password($user->ID, [
-            'name' => sprintf('Claude Code · %s', wp_date('d/m/Y H:i:s')),
-            'app_id' => self::APP_ID,
-        ]);
-
-        if (is_wp_error($created)) {
-            return $created;
-        }
-
-        $values = [
-            '__SITE__' => $site,
-            '__MCP__' => $endpoint,
-            '__NAME__' => self::serverName(),
-            '__USER__' => $user->user_login,
-        ];
-
-        $password = WP_Application_Passwords::chunk_password($created[0]);
+        $code = ConnectCode::create($user, !empty($_POST['wp_connect_mcp_revoke_previous']));
+        $until = wp_date('H:i', $code['expires']);
 
         return [
-            'server' => $values['__NAME__'],
-            'revoked' => $revoked,
-            'password' => $password,
-            'unix' => strtr(self::UNIX_BLOCK, $values),
-            'windows' => strtr(self::WINDOWS_BLOCK, $values),
-            'claude' => strtr(self::CLAUDE_PROMPT, $values + [
-                '__PASS__' => $password,
-                '__AUTH__' => base64_encode($user->user_login . ':' . $created[0]),
+            'server' => self::serverName(),
+            'until' => $until,
+            'claude' => strtr(self::CLAUDE_PROMPT, [
+                '__SITE__' => $site,
+                '__MCP__' => $endpoint,
+                '__NAME__' => self::serverName(),
+                '__USER__' => $user->user_login,
+                '__CONNECT__' => $connect,
+                '__HEADER__' => ConnectCode::HEADER,
+                '__CODE__' => $code['code'],
+                '__UNTIL__' => $until,
             ]),
         ];
+    }
+
+    /**
+     * Renovar o revocar una conexión propia desde la tabla.
+     *
+     * @return string|WP_Error
+     */
+    private static function manage(WP_User $user)
+    {
+        $op = sanitize_key((string) ($_POST['wp_connect_mcp_op'] ?? ''));
+        $uuid = sanitize_text_field(wp_unslash((string) ($_POST['wp_connect_mcp_uuid'] ?? '')));
+        $userId = (int) $user->ID;
+
+        if ('revoke' === $op) {
+            return Connections::revoke($userId, $uuid)
+                ? __('Conexión revocada: deja de funcionar ahora. Quítala también de Claude Code si la tenías guardada.', 'wp-connect-mcp')
+                : new WP_Error('wp_connect_mcp_connection_not_found', __('No se ha encontrado esa conexión.', 'wp-connect-mcp'));
+        }
+
+        if ('renew' === $op) {
+            if (!Grants::hasAny($userId)) {
+                return new WP_Error('wp_connect_mcp_no_access', __('Tu usuario no tiene acceso a Claude en este sitio: no se puede renovar la conexión.', 'wp-connect-mcp'));
+            }
+
+            return Connections::renew($userId, $uuid)
+                /* translators: %d: días */
+                ? sprintf(__('Conexión renovada durante %d días.', 'wp-connect-mcp'), Connections::days())
+                : new WP_Error('wp_connect_mcp_connection_not_found', __('No se ha encontrado esa conexión.', 'wp-connect-mcp'));
+        }
+
+        return new WP_Error('wp_connect_mcp_invalid_operation', __('Operación no válida.', 'wp-connect-mcp'));
     }
 
     private static function renderStart(WP_User $user): void
@@ -285,12 +235,11 @@ PROMPT;
         echo '<h2>' . esc_html__('Cómo conectarse', 'wp-connect-mcp') . '</h2>';
         echo '<ol>';
         echo '<li>' . esc_html__('Comprueba el usuario de abajo, marca la casilla y pulsa «Crear conexión».', 'wp-connect-mcp') . '</li>';
-        echo '<li>' . esc_html__('Copia el comando de tu sistema (Mac y Linux, o Windows) con su botón «Copiar».', 'wp-connect-mcp') . '</li>';
-        echo '<li>' . esc_html__('Abre la terminal: en Mac, «Terminal»; en Windows, «PowerShell»; en Linux, «Terminal». Pega el comando y pulsa Intro.', 'wp-connect-mcp') . '</li>';
-        echo '<li>' . esc_html__('Cuando el comando te la pida, copia la contraseña de aplicación de esta página y pégala en la terminal.', 'wp-connect-mcp') . '</li>';
-        echo '<li>' . esc_html__('Si prefieres no usar la terminal, la pestaña «Claude Code (chat)» da un texto con tu usuario y la contraseña para pegarlo en Claude Code, que hace los pasos por ti.', 'wp-connect-mcp') . '</li>';
+        echo '<li>' . esc_html__('Copia el texto que aparece con su botón «Copiar» y pégalo en Claude Code (app de escritorio, pestaña Code, o la terminal), en la carpeta donde trabajas. Claude hace el resto: no tienes que copiar ninguna contraseña.', 'wp-connect-mcp') . '</li>';
+        echo '<li>' . esc_html__('El texto lleva un código que vale una sola vez y durante 10 minutos. Si caduca, crea otra conexión.', 'wp-connect-mcp') . '</li>';
         echo '<li>' . esc_html__('Al terminar, abre una sesión nueva de Claude Code (las que ya estaban abiertas no verán el sitio) y pregúntale con qué usuario está conectado a WordPress: debe decir el tuyo.', 'wp-connect-mcp') . '</li>';
         echo '</ol>';
+        echo '<p>' . esc_html(self::lifetimeText()) . '</p>';
 
         self::renderUserBox($user);
 
@@ -307,7 +256,7 @@ PROMPT;
         );
         printf(
             '<p><label><input type="checkbox" name="wp_connect_mcp_revoke_previous" value="1" checked> %s</label></p>',
-            esc_html__('Revocar mis conexiones anteriores con Claude (recomendado: las contraseñas antiguas o perdidas dejan de valer). Desmárcalo solo si usas Claude en otro equipo.', 'wp-connect-mcp')
+            esc_html__('Revocar mis conexiones anteriores con Claude al conectar (recomendado: las antiguas o perdidas dejan de valer). Desmárcalo solo si usas Claude en otro equipo.', 'wp-connect-mcp')
         );
         submit_button(esc_html__('Crear conexión', 'wp-connect-mcp'), 'primary', 'submit', false);
         echo '</form>';
@@ -336,129 +285,123 @@ PROMPT;
 
         if (user_can($user, 'edit_others_posts')) {
             echo '<div class="notice notice-warning inline"><p><strong>' . esc_html__('Este usuario puede ver y gestionar contenido de otros usuarios.', 'wp-connect-mcp') . '</strong> ';
-            echo esc_html__('Si la contraseña se filtra, sirve para todo lo que permite su rol. Recomendado: un usuario propio para Claude con rol Autor.', 'wp-connect-mcp') . '</p></div>';
+            echo esc_html__('Si la conexión se filtra, sirve para todo lo que permite su rol dentro de las herramientas de Claude. Recomendado: un usuario propio para Claude con rol Autor.', 'wp-connect-mcp') . '</p></div>';
         }
         echo '</div>';
     }
 
     /**
-     * @param array{server: string, revoked: int, password: string, unix: string, windows: string, claude: string} $result
+     * @param array{server: string, until: string, claude: string} $result
      */
     private static function renderCommand(array $result, WP_User $user): void
     {
         printf(
             '<div class="notice notice-success"><p>%s <strong>%s</strong> (%s) · %s. %s</p></div>',
-            esc_html__('Conexión creada para el usuario', 'wp-connect-mcp'),
+            esc_html__('Texto de conexión creado para el usuario', 'wp-connect-mcp'),
             esc_html($user->display_name),
             esc_html($user->user_login),
             esc_html(self::roleLabel($user)),
-            esc_html__('Sigue los pasos ahora: por seguridad, la contraseña no se volverá a mostrar.', 'wp-connect-mcp')
+            /* translators: %s: hora */
+            esc_html(sprintf(__('Úsalo ahora: el código vale una sola vez y hasta las %s.', 'wp-connect-mcp'), $result['until']))
         );
-
-        if ($result['revoked']) {
-            printf(
-                '<div class="notice notice-info"><p>%s</p></div>',
-                /* translators: %d: número de conexiones revocadas */
-                esc_html(sprintf(__('Se han revocado %d conexiones anteriores: en otros equipos habrá que volver a conectar.', 'wp-connect-mcp'), $result['revoked']))
-            );
-        }
 
         echo '<div class="card wp-connect-mcp-card">';
-        echo '<h2>' . esc_html__('1. Copia el comando de tu sistema', 'wp-connect-mcp') . '</h2>';
-        echo '<p>' . esc_html__('Los comandos de la terminal no llevan la contraseña: la pedirán al ejecutarlos. El texto para Claude Code sí la lleva.', 'wp-connect-mcp') . '</p>';
-        echo '<nav class="nav-tab-wrapper wp-connect-mcp-tabs" hidden>';
-        printf('<a href="#wp-connect-mcp-unix" class="nav-tab" data-wp-connect-mcp-tab="unix">%s</a>', esc_html__('Mac y Linux', 'wp-connect-mcp'));
-        printf('<a href="#wp-connect-mcp-windows" class="nav-tab" data-wp-connect-mcp-tab="windows">%s</a>', esc_html__('Windows (PowerShell)', 'wp-connect-mcp'));
-        printf('<a href="#wp-connect-mcp-claude" class="nav-tab" data-wp-connect-mcp-tab="claude">%s</a>', esc_html__('Claude Code (chat)', 'wp-connect-mcp'));
-        echo '</nav>';
-        self::renderBlock('unix', __('Mac y Linux (Terminal)', 'wp-connect-mcp'), $result['unix']);
-        self::renderBlock('windows', __('Windows (PowerShell, no «Símbolo del sistema»)', 'wp-connect-mcp'), $result['windows']);
-        self::renderBlock(
-            'claude',
-            __('Claude Code (chat)', 'wp-connect-mcp'),
-            $result['claude'],
-            __('Este texto lleva tu usuario y la contraseña de aplicación. Pégalo solo en el chat de Claude Code de tu equipo (app de escritorio, pestaña Code, o la terminal), en la carpeta donde trabajas, y pulsa Intro: Claude comprobará la contraseña y guardará la conexión. No lo pegues en ningún otro chat, correo ni documento. La contraseña quedará en el historial de esa conversación: si no quieres que quede, usa la pestaña de la terminal.', 'wp-connect-mcp'),
-            16
-        );
-
-        echo '<div data-wp-connect-mcp-panel="unix windows">';
-        echo '<h2>' . esc_html__('2. Pégalo en la terminal', 'wp-connect-mcp') . '</h2>';
-        echo '<p>' . esc_html__('Abre la terminal: en Mac, «Terminal»; en Windows, «PowerShell»; en Linux, «Terminal». Pega el comando entero y pulsa Intro.', 'wp-connect-mcp') . '</p>';
-
-        echo '<h2>' . esc_html__('3. Cuando te la pida, pega la contraseña de aplicación', 'wp-connect-mcp') . '</h2>';
+        echo '<h2>' . esc_html__('1. Copia este texto', 'wp-connect-mcp') . '</h2>';
+        echo '<div class="notice notice-info inline"><p>' . esc_html__('No lleva tu contraseña: lleva un código que deja de valer al usarlo o a los 10 minutos. Aun así, pégalo solo en Claude Code de tu equipo, no en otros chats, correos ni documentos.', 'wp-connect-mcp') . '</p></div>';
         printf(
-            '<textarea id="wp-connect-mcp-password" class="large-text code" rows="1" readonly onclick="this.select()">%s</textarea>',
-            esc_textarea($result['password'])
+            '<textarea id="wp-connect-mcp-claude" class="large-text code" rows="16" readonly onclick="this.select()">%s</textarea>',
+            esc_textarea($result['claude'])
         );
         printf(
-            '<p><button type="button" class="button" data-wp-connect-mcp-copy="wp-connect-mcp-password">%s</button></p>',
+            '<p><button type="button" class="button button-primary" data-wp-connect-mcp-copy="wp-connect-mcp-claude">%s</button></p>',
             esc_html__('Copiar', 'wp-connect-mcp')
         );
-        echo '<p><strong>' . esc_html__('No la pegues en ningún chat, tampoco en el de Claude: solo en la terminal, cuando el comando la pida.', 'wp-connect-mcp') . '</strong> ';
-        echo esc_html__('Pégala solo cuando la terminal muestre la pregunta; si el comando se detiene antes con un error, no la pegues. No se ve mientras la pegas: es normal. Se muestra una sola vez; si la pierdes, crea otra conexión. Si crees que alguien la ha visto, revoca la conexión abajo, en tu perfil.', 'wp-connect-mcp') . '</p>';
-        echo '</div>';
 
-        echo '<h2>' . esc_html__('4. Comprueba la conexión', 'wp-connect-mcp') . '</h2>';
+        echo '<h2>' . esc_html__('2. Pégalo en Claude Code', 'wp-connect-mcp') . '</h2>';
+        echo '<p>' . esc_html__('En la app de escritorio (pestaña Code) o en la terminal, en la carpeta donde trabajas. Pulsa Intro y deja que Claude ejecute el comando: si te pide permiso para ejecutarlo, acéptalo.', 'wp-connect-mcp') . '</p>';
+
+        echo '<h2>' . esc_html__('3. Comprueba la conexión', 'wp-connect-mcp') . '</h2>';
         echo '<p>' . esc_html__('Abre una sesión nueva de Claude Code (las que ya estaban abiertas no verán el sitio) y pregúntale: «¿Con qué usuario estás conectado a WordPress?». Debe decir el tuyo. En la terminal, /mcp también muestra la conexión:', 'wp-connect-mcp') . ' <code>' . esc_html($result['server']) . '</code>. ' . esc_html__('En la app de escritorio, /mcp solo dice cuántas conexiones hay.', 'wp-connect-mcp') . '</p>';
-        echo '</div>';
-    }
-
-    private static function renderBlock(string $key, string $title, string $command, string $warning = '', int $rows = 10): void
-    {
-        $id = 'wp-connect-mcp-' . $key;
-
-        printf('<div id="%s" class="wp-connect-mcp-panel" data-wp-connect-mcp-panel="%s">', esc_attr($id), esc_attr($key));
-        echo '<h3>' . esc_html($title) . '</h3>';
-        if ('' !== $warning) {
-            echo '<div class="notice notice-warning inline"><p>' . esc_html($warning) . '</p></div>';
-        }
-        printf(
-            '<textarea id="%s-command" class="large-text code" rows="%d" readonly onclick="this.select()">%s</textarea>',
-            esc_attr($id),
-            $rows,
-            esc_textarea($command)
-        );
-        printf(
-            '<p><button type="button" class="button button-primary" data-wp-connect-mcp-copy="%s-command">%s</button></p>',
-            esc_attr($id),
-            esc_html__('Copiar', 'wp-connect-mcp')
-        );
+        echo '<p>' . esc_html(self::lifetimeText()) . '</p>';
         echo '</div>';
     }
 
     private static function renderConnections(WP_User $user): void
     {
-        $connections = array_filter(
-            WP_Application_Passwords::get_user_application_passwords($user->ID),
-            static function (array $item): bool {
-                return self::APP_ID === ($item['app_id'] ?? '');
-            }
-        );
+        $connections = Grants::connectionsOf((int) $user->ID);
 
         echo '<h2>' . esc_html__('Tus conexiones con Claude', 'wp-connect-mcp') . '</h2>';
 
         if (!$connections) {
-            echo '<p>' . esc_html__('Todavía no has creado ninguna.', 'wp-connect-mcp') . '</p>';
+            echo '<p>' . esc_html__('Todavía no tienes ninguna.', 'wp-connect-mcp') . '</p>';
             return;
         }
 
-        echo '<table class="widefat striped" style="max-width:48rem"><thead><tr>';
-        echo '<th>' . esc_html__('Nombre', 'wp-connect-mcp') . '</th>';
-        echo '<th>' . esc_html__('Último uso', 'wp-connect-mcp') . '</th>';
+        echo '<table class="widefat striped" style="max-width:60rem"><thead><tr>';
+        foreach ([__('Nombre', 'wp-connect-mcp'), __('Creada', 'wp-connect-mcp'), __('Último uso', 'wp-connect-mcp'), __('Caduca', 'wp-connect-mcp'), __('Acciones', 'wp-connect-mcp')] as $heading) {
+            echo '<th>' . esc_html($heading) . '</th>';
+        }
         echo '</tr></thead><tbody>';
         foreach ($connections as $item) {
-            printf(
-                '<tr><td>%s</td><td>%s</td></tr>',
-                esc_html($item['name']),
-                $item['last_used'] ? esc_html(wp_date('d/m/Y', $item['last_used'])) : esc_html__('Nunca', 'wp-connect-mcp')
-            );
+            $uuid = (string) $item['uuid'];
+            echo '<tr>';
+            printf('<td>%s</td>', esc_html($item['name']));
+            printf('<td>%s</td>', !empty($item['created']) ? esc_html(wp_date('d/m/Y', (int) $item['created'])) : '—');
+            printf('<td>%s</td>', !empty($item['last_used']) ? esc_html(wp_date('d/m/Y', (int) $item['last_used'])) : esc_html__('Nunca', 'wp-connect-mcp'));
+            printf('<td>%s</td>', esc_html(self::expiryLabel((int) $user->ID, $uuid)));
+            echo '<td>';
+            if (Connections::days() > 0 && Grants::hasAny((int) $user->ID)) {
+                self::renderAction('renew', $uuid, __('Renovar', 'wp-connect-mcp'));
+            }
+            self::renderAction('revoke', $uuid, __('Revocar', 'wp-connect-mcp'));
+            echo '</td></tr>';
         }
         echo '</tbody></table>';
+        echo '<p>' . esc_html__('Si el usuario es temporal o has terminado el trabajo, revoca la conexión. Si crees que alguien ha visto el texto antes de usarlo, revoca también la conexión que haya creado.', 'wp-connect-mcp') . '</p>';
+    }
+
+    private static function renderAction(string $op, string $uuid, string $label): void
+    {
+        echo '<form method="post" style="display:inline-block;margin-right:0.5em">';
+        wp_nonce_field(self::MANAGE);
+        printf('<input type="hidden" name="wp_connect_mcp_op" value="%s">', esc_attr($op));
+        printf('<input type="hidden" name="wp_connect_mcp_uuid" value="%s">', esc_attr($uuid));
         printf(
-            '<p><a href="%s">%s</a></p>',
-            esc_url(admin_url('profile.php#application-passwords-section')),
-            esc_html__('Revocar conexiones en tu perfil (Contraseñas de aplicación)', 'wp-connect-mcp')
+            '<button type="submit" class="button%s">%s</button>',
+            'revoke' === $op ? ' button-link-delete' : '',
+            esc_html($label)
         );
+        echo '</form>';
+    }
+
+    private static function expiryLabel(int $userId, string $uuid): string
+    {
+        $expires = Connections::expiresAt($userId, $uuid);
+
+        if (0 === $expires) {
+            return __('No caduca', 'wp-connect-mcp');
+        }
+
+        if (null === $expires) {
+            /* translators: %d: días */
+            return sprintf(__('%d días desde su próximo uso', 'wp-connect-mcp'), Connections::days());
+        }
+
+        return $expires < time()
+            ? __('Caducada', 'wp-connect-mcp')
+            : wp_date('d/m/Y H:i', $expires);
+    }
+
+    private static function lifetimeText(): string
+    {
+        $days = Connections::days();
+
+        if (0 === $days) {
+            return __('La conexión no caduca: revócala abajo cuando termines el trabajo.', 'wp-connect-mcp');
+        }
+
+        /* translators: %d: días */
+        return sprintf(__('La conexión caduca a los %d días: renuévala abajo antes de que caduque, o crea otra. Si el usuario es temporal o terminas el trabajo, revócala.', 'wp-connect-mcp'), $days);
     }
 
     private static function renderNoAccess(): void
@@ -496,7 +439,7 @@ PROMPT;
         return $roles ? implode(', ', $roles) : __('sin rol', 'wp-connect-mcp');
     }
 
-    private static function endpoint(): string
+    public static function endpoint(): string
     {
         return rest_url(Plugin::ROUTE_NAMESPACE . '/' . Plugin::ROUTE);
     }
@@ -504,7 +447,7 @@ PROMPT;
     /**
      * Nombre de la conexión en Claude Code: wp-connect-mcp-<dominio con guiones>.
      */
-    private static function serverName(): string
+    public static function serverName(): string
     {
         $host = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
 
@@ -518,7 +461,6 @@ PROMPT;
         .wp-connect-mcp-user { margin: 1em 0; padding: 0.5em 1em; background: #f6f7f7; border-left: 4px solid #2271b1; }
         .wp-connect-mcp-user-name { font-size: 1.3em; }
         .wp-connect-mcp-card { max-width: 60rem; }
-        .wp-connect-mcp-tabs { margin-bottom: 0.5em; }
         </style>
         <script>
         document.querySelectorAll('[data-wp-connect-mcp-copy]').forEach(function (button) {
@@ -534,30 +476,6 @@ PROMPT;
                 }
             });
         });
-
-        (function () {
-            var tabs = document.querySelector('.wp-connect-mcp-tabs');
-            if (!tabs) {
-                return;
-            }
-            var show = function (key) {
-                tabs.querySelectorAll('[data-wp-connect-mcp-tab]').forEach(function (tab) {
-                    tab.classList.toggle('nav-tab-active', tab.getAttribute('data-wp-connect-mcp-tab') === key);
-                });
-                document.querySelectorAll('[data-wp-connect-mcp-panel]').forEach(function (panel) {
-                    panel.hidden = panel.getAttribute('data-wp-connect-mcp-panel').split(' ').indexOf(key) === -1;
-                });
-            };
-            tabs.hidden = false;
-            tabs.addEventListener('click', function (event) {
-                var tab = event.target.closest('[data-wp-connect-mcp-tab]');
-                if (tab) {
-                    event.preventDefault();
-                    show(tab.getAttribute('data-wp-connect-mcp-tab'));
-                }
-            });
-            show(/Windows/i.test(navigator.userAgent) ? 'windows' : 'unix');
-        })();
         </script>
         <?php
     }

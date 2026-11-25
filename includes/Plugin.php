@@ -9,6 +9,7 @@ use WP\MCP\Transport\HttpTransport;
 use WpConnectMcp\Abilities\CreateCategory;
 use WpConnectMcp\Abilities\CreatePost;
 use WpConnectMcp\Abilities\CreateTranslation;
+use WpConnectMcp\Admin\ConnectCode;
 use WpConnectMcp\Admin\ConnectPage;
 use WpConnectMcp\Admin\GrantsPage;
 use WpConnectMcp\Abilities\GetPost;
@@ -21,6 +22,7 @@ use WpConnectMcp\Abilities\ListPages;
 use WpConnectMcp\Abilities\ListPosts;
 use WpConnectMcp\Abilities\ListPublishedPosts;
 use WpConnectMcp\Abilities\ListTemplates;
+use WpConnectMcp\Abilities\PrepareContent;
 use WpConnectMcp\Abilities\PrepareUpload;
 use WpConnectMcp\Abilities\SchedulePosts;
 use WpConnectMcp\Abilities\TrashPost;
@@ -28,6 +30,7 @@ use WpConnectMcp\Abilities\UpdateMedia;
 use WpConnectMcp\Abilities\UpdatePost;
 use WpConnectMcp\Abilities\UploadMedia;
 use WpConnectMcp\Security\ApplicationPasswordScope;
+use WpConnectMcp\Security\Connections;
 use WpConnectMcp\Security\Grants;
 use WpConnectMcp\Security\Guard;
 use WpConnectMcp\Support\StatusHistory;
@@ -57,6 +60,7 @@ final class Plugin
         SchedulePosts::class,
         UploadMedia::class,
         PrepareUpload::class,
+        PrepareContent::class,
         UpdateMedia::class,
         TrashPost::class,
         CreateCategory::class,
@@ -82,10 +86,13 @@ final class Plugin
         add_action('wp_abilities_api_init', [self::class, 'registerAbilities']);
         add_action('mcp_adapter_init', [self::class, 'registerServer']);
         add_action('rest_api_init', [PrepareUpload::class, 'registerRoute']);
+        add_action('rest_api_init', [PrepareContent::class, 'registerRoute']);
+        add_action('rest_api_init', [ConnectCode::class, 'registerRoute']);
         add_filter('mcp_adapter_tools_list', [Guard::class, 'filterTools'], 10, 2);
         add_filter('mcp_adapter_create_default_server', [self::class, 'defaultServer'], 5);
         add_action('init', [Grants::class, 'migrate']);
         ApplicationPasswordScope::register();
+        Connections::register();
 
         if (is_admin()) {
             ConnectPage::register();
@@ -117,7 +124,7 @@ final class Plugin
             self::ROUTE_NAMESPACE,
             self::ROUTE,
             'WP Connect MCP',
-            'Leer entradas y categorías; crear, editar, programar, publicar, subir imágenes y enviar a la papelera solo contenido propio. Según los permisos del usuario, también crear categorías, leer las páginas y entradas publicadas del sitio (para el enlazado, leer primero el esquema con get-published y el contenido solo si hace falta) e insertar plantillas guardadas de Elementor de list-templates. Con WPML, get-languages da los idiomas, las lecturas aceptan lang y create-translation crea la traducción de una entrada propia conectada con su original, con el texto ya traducido por el agente y sin traducción automática. Para cambiar unos fragmentos de una entrada (por ejemplo, añadir enlaces), usar replace de update-post en lugar de reenviar el contenido entero. Para subir imágenes, prepare-upload y enviar el archivo con curl, sin pasarlo por el contexto; upload-media (base64) solo para imágenes muy pequeñas. Para programar varias entradas, usar schedule-posts en una sola llamada y no lanzar muchas llamadas en paralelo: el cortafuegos del sitio puede bloquear la IP.',
+            'Leer entradas y categorías; crear, editar, programar, publicar, subir imágenes y enviar a la papelera solo contenido propio. Según los permisos del usuario, también crear categorías, leer las páginas y entradas publicadas del sitio (para el enlazado, leer primero el esquema con get-published y el contenido solo si hace falta) e insertar plantillas guardadas de Elementor de list-templates. Con WPML, get-languages da los idiomas, las lecturas aceptan lang y create-translation crea la traducción de una entrada propia conectada con su original, con el texto ya traducido por el agente y sin traducción automática. Para enviar el contenido de una entrada desde un archivo sin pasarlo por el contexto, prepare-content, enviar el archivo con curl y usar content_ref en lugar de content. Para cambiar unos fragmentos de una entrada (por ejemplo, añadir enlaces), usar replace de update-post en lugar de reenviar el contenido entero. Para subir imágenes, prepare-upload y enviar el archivo con curl, sin pasarlo por el contexto; upload-media (base64) solo para imágenes muy pequeñas. Para programar varias entradas, usar schedule-posts en una sola llamada y no lanzar muchas llamadas en paralelo: el cortafuegos del sitio puede bloquear la IP.',
             'v' . WP_CONNECT_MCP_VERSION,
             [HttpTransport::class],
             ErrorLogMcpErrorHandler::class,

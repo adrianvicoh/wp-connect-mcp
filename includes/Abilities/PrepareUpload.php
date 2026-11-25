@@ -2,7 +2,6 @@
 
 namespace WpConnectMcp\Abilities;
 
-use WP_Application_Passwords;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -12,6 +11,7 @@ use WpConnectMcp\Security\AuditLog;
 use WpConnectMcp\Security\Grants;
 use WpConnectMcp\Security\Guard;
 use WpConnectMcp\Support\PostAccess;
+use WpConnectMcp\Support\UploadLink;
 
 defined('ABSPATH') || exit;
 
@@ -28,9 +28,8 @@ final class PrepareUpload
 {
     public const NAME = 'wp-connect-mcp/prepare-upload';
     public const UPLOAD_ROUTE = 'upload';
-    public const TOKEN_HEADER = 'X-WP-Connect-Upload';
+    public const TOKEN_HEADER = UploadLink::HEADER;
     private const TOKEN_PREFIX = 'wp_connect_mcp_upload_';
-    private const TTL = 900;
 
     public static function register(): void
     {
@@ -84,38 +83,23 @@ final class PrepareUpload
             );
         }
 
-        $userId = get_current_user_id();
-        $app = function_exists('rest_get_authenticated_app_password') ? rest_get_authenticated_app_password() : null;
-        $token = wp_generate_password(48, false, false);
-        $expires = time() + self::TTL;
-
-        set_transient(self::key($token), [
-            'user' => $userId,
-            'app' => is_string($app) ? $app : '',
+        $link = UploadLink::create(self::TOKEN_PREFIX, [
             'filename' => $filename,
             'alt' => array_key_exists('alt', $input) ? (string) $input['alt'] : '',
             'title' => array_key_exists('title', $input) ? (string) $input['title'] : '',
             'post_id' => (int) ($input['post_id'] ?? 0),
-            'expires' => $expires,
-        ], self::TTL);
+        ]);
 
         $url = rest_url(Plugin::ROUTE_NAMESPACE . '/' . self::UPLOAD_ROUTE);
 
         return [
             'upload_url' => $url,
             'method' => 'POST',
-            'headers' => [self::TOKEN_HEADER => $token, 'Content-Type' => 'application/octet-stream'],
+            'headers' => [self::TOKEN_HEADER => $link['token'], 'Content-Type' => 'application/octet-stream'],
             'filename' => $filename,
             'max_bytes' => UploadMedia::maxBytes(),
-            'expires_at' => gmdate('c', $expires),
-            // Valores sin comillas simples: el token es alfanumérico, sanitize_file_name() las quita y la URL es de rest_url().
-            'curl' => sprintf(
-                "curl -sS -H '%s: %s' -H 'Content-Type: application/octet-stream' --data-binary '@%s' '%s'",
-                self::TOKEN_HEADER,
-                $token,
-                $filename,
-                str_replace("'", '%27', $url)
-            ),
+            'expires_at' => gmdate('c', $link['expires']),
+            'curl' => UploadLink::curl($link['token'], $filename, $url, 'application/octet-stream'),
         ];
     }
 
@@ -134,8 +118,7 @@ final class PrepareUpload
      */
     public static function receive(WP_REST_Request $request)
     {
-        $token = (string) $request->get_header(str_replace('-', '_', strtolower(self::TOKEN_HEADER)));
-        $link = self::consume($token);
+        $link = UploadLink::consume(self::TOKEN_PREFIX, UploadLink::token($request));
         if (null === $link) {
             return new WP_Error(
                 'wp_connect_mcp_upload_link_invalid',
@@ -163,26 +146,6 @@ final class PrepareUpload
     }
 
     /**
-     * Lee y borra el enlace. Solo vale una vez: si dos envíos llegan a la vez, solo sigue el que consigue borrarlo.
-     *
-     * @return array<string, mixed>|null
-     */
-    private static function consume(string $token): ?array
-    {
-        if (!preg_match('/^[A-Za-z0-9]{48}$/', $token)) {
-            return null;
-        }
-
-        $key = self::key($token);
-        $link = get_transient($key);
-        if (!is_array($link) || !delete_transient($key) || (int) ($link['expires'] ?? 0) < time()) {
-            return null;
-        }
-
-        return $link;
-    }
-
-    /**
      * Lo que se comprobó al crear el enlace puede haber cambiado: paquete, conexión, rol o entrada.
      *
      * @param array<string, mixed> $link
@@ -197,8 +160,8 @@ final class PrepareUpload
             return $forbidden;
         }
 
-        // La conexión con la que se pidió el enlace debe seguir existiendo: revocarla anula sus enlaces.
-        if ('' === $link['app'] || null === WP_Application_Passwords::get_user_application_password($userId, (string) $link['app'])) {
+        // La conexión con la que se pidió el enlace debe seguir existiendo y sin caducar: revocarla anula sus enlaces.
+        if (!UploadLink::connectionAlive($link)) {
             return $forbidden;
         }
 
@@ -209,10 +172,5 @@ final class PrepareUpload
         }
 
         return true === $allowed ? null : $forbidden;
-    }
-
-    private static function key(string $token): string
-    {
-        return self::TOKEN_PREFIX . hash('sha256', $token);
     }
 }
