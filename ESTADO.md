@@ -4,7 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.5.0 (25/11/2026, sin commit, sin subir al sitio):** puntos 33, 12 y 31 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián. **Cambia la forma de conectar:**
+- **Versión 0.5.0 (25/11/2026, commit `fc903e2` en `main` sin tag ni push y zip `wp-connect-mcp-0.5.0.zip`, sin subir al sitio; numerada 0.5.0 a petición de Adrián):** puntos 33, 12 y 31 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián. **Cambia la forma de conectar:**
   - la página da un único texto para Claude Code con un **código de un solo uso** (10 minutos), que el comando del texto canjea en la ruta nueva `/connect` por la conexión sin mostrarla. Se quitan las tres pestañas y los bloques de terminal del README;
   - las conexiones **caducan a los 30 días**, y la página tiene «Renovar» y «Revocar»;
   - nueva herramienta `prepare-content` (enviar el HTML con `curl` y usar `content_ref`; veinte herramientas, siete paquetes);
@@ -76,7 +76,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 ### Subir y probar en el sitio de pruebas
 
-- [ ] **0.5.0**: subir el zip (cuando se haga) o los ficheros cambiados **con `vendor/`**, porque cambian el adapter y el autoloader. Probar con un Autor y la lista de comprobación del README:
+- [ ] **0.5.0**: subir el zip `wp-connect-mcp-0.5.0.zip` (incluye `vendor/`) o los ficheros cambiados **con `vendor/`**, porque cambian el adapter y el autoloader. Probar con un Autor y la lista de comprobación del README:
   - crear la conexión con el texto nuevo en Claude Code (app de escritorio y terminal; en Windows, que la herramienta de terminal de Claude Code ejecute el bloque `bash`);
   - repetirlo (código gastado), `YA_EXISTE` y sustituir;
   - Renovar y Revocar;
@@ -144,6 +144,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 **Cerrado el 05/11/2026 (Adrián):** las contraseñas que no se usaban están revocadas, y las entradas de prueba del usuario `test` (todos los lotes, también el 2607–2616, y la 2501) se ignoran: el sitio de pruebas no lo ve nadie y se borrarán.
 
+- [x] Commit de la 0.5.0 (`fc903e2`) y zip `wp-connect-mcp-0.5.0.zip` (borrando el de la 0.4.11), 25/11/2026, a petición de Adrián.
 - [x] Commit de la 0.4.11 (`8505632`) y zip `wp-connect-mcp-0.4.11.zip` (borrando el de la 0.4.10), 17/11/2026, a petición de Adrián.
 - [x] Commit de la 0.4.10 (`bd051b9`) y zip `wp-connect-mcp-0.4.10.zip` (borrando el de la 0.4.9), 17/11/2026, a petición de Adrián.
 - [x] Commit de la 0.4.8 en `main` (sin tag ni push) y zip `wp-connect-mcp-0.4.8.zip` en la raíz del repositorio, borrando el de la 0.4.7. Hecho el 10/11/2026, a petición de Adrián, que pidió numerarla 0.4.8 en lugar de 0.5.0.
@@ -343,6 +344,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 - Punto 32: revisados los caminos que dependen del rol; sin error que corregir.
 - Pruebas fuera de WordPress (ver «Pruebas en el sitio»). README, AGENTS.md y CHANGELOG actualizados; el informe de seguridad no, ver pendientes.
 
+- Commit `fc903e2` de la 0.5.0 (numerada 0.5.0 a petición de Adrián, en lugar de 0.4.12) y zip `wp-connect-mcp-0.5.0.zip` en la raíz (borrado el de la 0.4.11). SHA-256: `d5cee3542d5d3fc49d903ebca2543ec497be64bc8a4c36c7290d9f2fb618c9a3`.
 ### 17/11/2026 (0.4.11)
 
 - Pestaña *Claude Code (chat)* en `ConnectPage` (`CLAUDE_PROMPT`, `renderBlock()` con aviso y filas, paneles con varias claves para mostrar los pasos de la terminal solo en sus pestañas). Versión 0.4.11. `php -l`, página generada con funciones simuladas y comandos del texto probados contra un servidor local. README, AGENTS.md y CHANGELOG actualizados. Hecho desde una sesión de `post-create-wwwarcelona` a petición de Adrián.
