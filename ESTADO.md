@@ -4,6 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
+- **27/11/2026, revisión de los requisitos del plugin de posts (sin cambios de código):** no hay nada nuevo que programar. Quedan, sin código, el punto 35 (sustituir a Royal MCP con el SEO de páginas: espera la lista de marketing y la decisión sobre el alcance) y el 34 (instalarlo en todos los clientes con un Autor). **Lo siguiente es subir y probar la 0.5.0 en el sitio de pruebas.**
 - **Versión 0.5.0 (25/11/2026, commit `fc903e2` en `main` sin tag ni push y zip `wp-connect-mcp-0.5.0.zip`, sin subir al sitio; numerada 0.5.0 a petición de Adrián):** puntos 33, 12 y 31 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián. **Cambia la forma de conectar:**
   - la página da un único texto para Claude Code con un **código de un solo uso** (10 minutos), que el comando del texto canjea en la ruta nueva `/connect` por la conexión sin mostrarla. Se quitan las tres pestañas y los bloques de terminal del README;
   - las conexiones **caducan a los 30 días**, y la página tiene «Renovar» y «Revocar»;
@@ -109,15 +110,9 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 ### Otros equipos
 
-- [ ] **`post-create-wwwarcelona`:** avisar de la 0.5.0 (sin probar en el sitio):
-  - la guía de conexión (`conexion-posts`, `references/conexion-wp-connect.md`) cambia: un texto con un código, sin contraseña ni pestañas, y su hook debe dejar pasar `/wp-json/wp-connect-mcp/connect`;
-  - punto 12: `prepare-content` + `content_ref` sin pasar el HTML por ningún modelo (el subagente `subidor-wp` solo pasaría rutas);
-  - punto 31: `update-media` con `language` crea la versión;
-  - punto 30: `prepare-upload` (0.4.10) es la respuesta, como ya apuntaba su documento;
-  - las conexiones caducan a los 30 días.
+- [ ] **Punto 35** (reuniones del 25 y 26/11/2026, marketing y desarrollo): una versión de WP Connect MCP que sustituya a Royal MCP en todos los proyectos. Marketing necesita el SEO de las **páginas** de Elementor (texto de widgets concretos, títulos, H2 y campos de Yoast de las páginas), que Royal MCP no le da. **Esperando** el ticket de marketing con la lista. Antes de escribir código, Adrián debe decidir si se amplía el alcance («solo entradas», en AGENTS.md) con un paquete nuevo: solo widgets de texto sin cambiar la estructura, sin HTML libre ni scripts, sin plantillas, ajustes, plugins ni usuarios, y con confirmación.
+- [ ] **Punto 34** (reunión del 24/11/2026; organización, sin código): instalar el MCP de antemano en todas las webs de clientes de marketing, con un usuario **Autor** propio para Claude y sin otros MCP de WordPress activos. Pendiente de la reunión con desarrollo; conviene hacerlo con la versión del punto 35 para quitar Royal MCP en el mismo paso.
 - [ ] **Decisiones de Adrián, descartadas por ahora (25/11/2026):** OAuth para conectar desde la app de escritorio (como Royal MCP); qué hacer con las conexiones antiguas si se cambia a OAuth; y que un administrador pueda usar el panel sin perder sus otras contraseñas de aplicación (hoy, con algún paquete, `ApplicationPasswordScope::blockOtherPasswords()` y `blockXmlRpcLogin()` se las bloquean, por ejemplo a Novamira).
-- [ ] **`post-create-wwwarcelona`:** avisar a quien lo mantiene de que la petición 30 está hecha en la 0.4.10 (sin probar en el sitio): `imagenes.py mcp` puede dejar de reducir a 18 KB y subir la imagen de 1600 px con `prepare-upload` + `curl`. El `curl` no lleva la contraseña, pero llama a WordPress fuera de las herramientas del MCP: revisar su hook.
-- [ ] **Punto 12** (enviar el contenido sin pasarlo por el contexto de Claude): `post-create-wwwarcelona` no adopta la receta «Enviar el contenido desde un archivo» del README porque necesita la contraseña fuera de Claude Code, y pide una vía oficial que no la exponga o descartar la receta. Con `replace`, el caso de los enlaces ya está resuelto; queda la primera subida de cada entrada. El enlace de un solo uso de la 0.4.10 serviría también para el contenido, sin la contraseña: decidir con ese equipo si se hace.
 - [ ] **Sistemas:** `debug.log` público del sitio de pruebas (ver «Seguridad»); si CrowdSec debe permitir ráfagas cortas a `/wp-json/wp-connect-mcp/mcp` (o la IP de la oficina) o basta con `schedule-posts` y llamadas en serie; visto bueno a la alternativa A para producción (ALTERNATIVAS, apartado 7); quién da los paquetes y cada cuánto se rotan las contraseñas (apartado 8); credencial en los argumentos de `claude mcp add`.
 - [ ] **Marketing y dirección:** rol estándar del usuario del agente (Autor, que puede programar y publicar, o Colaborador, que solo deja pendientes); si el agente puede publicar y editar entradas publicadas sin revisión (hoy puede, con entradas propias y rol Autor o superior); si se mantienen el borrado de entradas propias y la restricción de `update-post` a las propias; `elementor_data` (no se implementa sin esa decisión, por el riesgo y el coste de validación); qué proyectos de n8n pasan a F2 y si se usa Playwright para la QA de las entradas programadas (ALTERNATIVAS, apartado 7).
 - [ ] Revisar [docs/ALTERNATIVAS.md](docs/ALTERNATIVAS.md) con backend y sistemas, marketing y dirección, y responder a las preguntas del apartado 8.
@@ -137,6 +132,8 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 - [ ] (Opcional, solo limpieza.) Quitar el conector de claude.ai «WP NovaMira wwwarcelona test site» (claude.ai → Ajustes → Conectores). No se puede quitar desde Claude Code. Novamira está desactivado en el sitio de pruebas desde hace tiempo (Adrián, 05/11/2026), así que no da acceso.
 
 ### Hecho
+
+**Cerrado el 27/11/2026** (visto en `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md`, revisado ese día por su equipo, y en su versión 0.7.6; solo leído): «Avisar de la 0.5.0» (su guía de conexión y su guardia siguen el código de un solo uso), «Avisar de la petición 30» (usa `prepare-upload` con la imagen de 1600 px) y «Punto 12» (usa `prepare-content` y `content_ref` si existen; la receta con la contraseña ya estaba retirada del README). Todo, sin probar en el sitio.
 
 **Cerrado el 25/11/2026:** «Caducidad de las contraseñas» (hecho en la 0.5.0: 30 días desde que se crean o renuevan, en lugar de revocar por falta de uso) y «Valorar actualizar `automattic/jetpack-autoloader` a `v6.0.4`» (hecho, junto con el adapter 0.7.2, a petición de Adrián).
 
@@ -335,6 +332,12 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 | 26/10/2026 | Las entradas publicadas se pueden editar, pero no cambiar su estado ni su fecha | Decisión provisional, pendiente de revisar |
 
 ## Historial
+
+### 27/11/2026
+
+- Revisado `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo lectura). No hay nada nuevo que se pueda programar: los puntos 12, 29, 30, 31 y 33 ya están hechos (0.4.9 a 0.5.0) y su plugin los usa desde la 0.7.6. El 34 es de organización y el 35 espera la lista de marketing y la decisión de Adrián sobre el alcance (páginas); los dos pasan a pendientes. El 32 sigue por reproducir en el sitio, el 7 espera a marketing y el 14 sigue descartado en el servidor.
+- Cerrados tres pendientes de «Otros equipos» que ese documento da por hechos (ver «Hecho»). Sin cambios de código ni de versión.
+- Siguiente paso: subir la 0.5.0 al sitio de pruebas (lo hace Adrián) y probarla con la lista de pendientes, aprovechando para intentar reproducir el punto 32.
 
 ### 25/11/2026 (0.5.0)
 
