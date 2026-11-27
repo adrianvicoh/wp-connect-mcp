@@ -4,7 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.5.1 (27/11/2026, sin commit ni zip, sin subir al sitio):** tras revisar el plugin de posts 0.7.6, `get-current-user` da también cuándo caduca la conexión (`connection`) y datos básicos del sitio (`site`: zona horaria, versión de WordPress, Yoast, Elementor, Elementor Pro y plugin de idiomas). Sin cambios de permisos ni paquetes. Probado fuera de WordPress (simulación, 11 de 11).
+- **Versión 0.5.1 (27/11/2026, commit `8bdd0a7` en `main` sin tag ni push y zip `wp-connect-mcp-0.5.1.zip`, sin subir al sitio):** tras revisar el plugin de posts 0.7.6, `get-current-user` da también cuándo caduca la conexión (`connection`) y datos básicos del sitio (`site`: zona horaria, versión de WordPress, Yoast, Elementor, Elementor Pro y plugin de idiomas). Sin cambios de permisos ni paquetes. Probado fuera de WordPress (simulación, 11 de 11).
 - **27/11/2026, revisión de los requisitos del plugin de posts (sin cambios de código):** no hay nada nuevo que programar. Quedan, sin código, el punto 35 (sustituir a Royal MCP con el SEO de páginas: espera la lista de marketing y la decisión sobre el alcance) y el 34 (instalarlo en todos los clientes con un Autor). **Lo siguiente es subir y probar la 0.5.0 en el sitio de pruebas.**
 - **Versión 0.5.0 (25/11/2026, commit `fc903e2` en `main` sin tag ni push y zip `wp-connect-mcp-0.5.0.zip`, sin subir al sitio; numerada 0.5.0 a petición de Adrián):** puntos 33, 12 y 31 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián. **Cambia la forma de conectar:**
   - la página da un único texto para Claude Code con un **código de un solo uso** (10 minutos), que el comando del texto canjea en la ruta nueva `/connect` por la conexión sin mostrarla. Se quitan las tres pestañas y los bloques de terminal del README;
@@ -79,7 +79,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 ### Subir y probar en el sitio de pruebas
 
 - [ ] **0.5.1** (incluye la 0.5.0): `get-current-user` con `connection.days_left` igual a la caducidad de la página (y `expires: false` con el filtro a 0) y `site` igual a *Ajustes → Generales* y a los plugins activos.
-- [ ] **0.5.0**: subir el zip (el de la 0.5.1 cuando exista, incluye `vendor/`) o los ficheros cambiados **con `vendor/`**, porque cambian el adapter y el autoloader. Probar con un Autor y la lista de comprobación del README:
+- [ ] **0.5.0**: subir el zip `wp-connect-mcp-0.5.1.zip` (incluye la 0.5.0 y `vendor/`) o los ficheros cambiados **con `vendor/`**, porque cambian el adapter y el autoloader. Probar con un Autor y la lista de comprobación del README:
   - crear la conexión con el texto nuevo en Claude Code (app de escritorio y terminal; en Windows, que la herramienta de terminal de Claude Code ejecute el bloque `bash`);
   - repetirlo (código gastado), `YA_EXISTE` y sustituir;
   - Renovar y Revocar;
@@ -148,6 +148,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 **Cerrado el 05/11/2026 (Adrián):** las contraseñas que no se usaban están revocadas, y las entradas de prueba del usuario `test` (todos los lotes, también el 2607–2616, y la 2501) se ignoran: el sitio de pruebas no lo ve nadie y se borrarán.
 
+- [x] Commit de la 0.5.1 (`8bdd0a7`) y zip `wp-connect-mcp-0.5.1.zip` (borrando el de la 0.5.0), 27/11/2026, a petición de Adrián.
 - [x] Commit de la 0.5.0 (`fc903e2`) y zip `wp-connect-mcp-0.5.0.zip` (borrando el de la 0.4.11), 25/11/2026, a petición de Adrián.
 - [x] Commit de la 0.4.11 (`8505632`) y zip `wp-connect-mcp-0.4.11.zip` (borrando el de la 0.4.10), 17/11/2026, a petición de Adrián.
 - [x] Commit de la 0.4.10 (`bd051b9`) y zip `wp-connect-mcp-0.4.10.zip` (borrando el de la 0.4.9), 17/11/2026, a petición de Adrián.
@@ -345,7 +346,8 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 ### 27/11/2026 (0.5.1)
 
 - Revisado el plugin de posts 0.7.6 (skills, subagentes, referencias, guardia y documentos de pruebas; solo lectura) contra el código del MCP: sin nada que corregir. A petición de Adrián, 0.5.1 con `connection` y `site` en `get-current-user` (`Security/Connections::current()`), y las notas para ese equipo en «Otros equipos».
-- Simulación fuera de WordPress, 11 de 11 (ver «Pruebas en el sitio»). README (tablas de herramientas y campos, «Conexión», «Seguridad y limitaciones conocidas», lista de comprobación) y CHANGELOG actualizados. Sin commit ni zip.
+- Simulación fuera de WordPress, 11 de 11 (ver «Pruebas en el sitio»). README (tablas de herramientas y campos, «Conexión», «Seguridad y limitaciones conocidas», lista de comprobación) y CHANGELOG actualizados.
+- Commit `8bdd0a7` de la 0.5.1 y zip `wp-connect-mcp-0.5.1.zip` en la raíz (borrado el de la 0.5.0). SHA-256: `f7a4a434fd996066862e3a663b05d181598f57676ebaaf2d5e53e0fbd23645d8`.
 
 - Revisado `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo lectura). No hay nada nuevo que se pueda programar: los puntos 12, 29, 30, 31 y 33 ya están hechos (0.4.9 a 0.5.0) y su plugin los usa desde la 0.7.6. El 34 es de organización y el 35 espera la lista de marketing y la decisión de Adrián sobre el alcance (páginas); los dos pasan a pendientes. El 32 sigue por reproducir en el sitio, el 7 espera a marketing y el 14 sigue descartado en el servidor.
 - Cerrados tres pendientes de «Otros equipos» que ese documento da por hechos (ver «Hecho»). Sin cambios de código ni de versión.
