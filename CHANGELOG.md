@@ -2,6 +2,14 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.1 (sin publicar)
+
+Mejoras vistas al revisar el plugin de posts `post-create-wwwarcelona` 0.7.6 (27/11/2026), a petición de Adrián.
+
+- **`get-current-user` dice cuándo caduca la conexión** (`connection`: `expires`, `expires_at` en UTC y `days_left`; `expires: false` si no caduca). Así el agente puede avisar unos días antes en lugar de encontrarse el 401 `wp_connect_mcp_connection_expired` a mitad de una subida. Solo la conexión usada en la llamada.
+- **`get-current-user` da datos básicos del sitio** (`site`): `timezone`, `gmt_offset`, `wordpress_version`, `yoast_active`, `elementor_active`, `elementor_pro_active` y `languages_plugin` (`wpml`, `polylang` o `none`). Hasta ahora el agente los leía del índice público de la API, que algunos plugins de seguridad bloquean.
+- No cambian los permisos, los paquetes ni las demás herramientas.
+
 ## 0.5.0 (sin publicar)
 
 Puntos 33, 12 y 31 de `post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (reunión del 24/11/2026 y piloto de la web de la agencia del 19 al 23/11/2026), a petición de Adrián.

@@ -9,7 +9,7 @@ Plugin de WordPress que expone un servidor MCP propio para que Claude u otros ag
 | `wp-connect-mcp-list-posts` | Lista entradas editables por el usuario (búsqueda, estado, paginación). |
 | `wp-connect-mcp-list-categories` | Lista categorías con sus IDs, jerarquía y enlaces. |
 | `wp-connect-mcp-get-post` | Lee una entrada: contenido sin procesar, extracto, estado, fechas, categorías y etiquetas. En las propias, quién cambió el estado por última vez (`status_changed`). |
-| `wp-connect-mcp-get-current-user` | Indica el usuario, sus roles, las capacidades relevantes y los paquetes de herramientas que tiene otorgados. |
+| `wp-connect-mcp-get-current-user` | Indica el usuario, sus roles, las capacidades relevantes y los paquetes de herramientas que tiene otorgados. Desde la 0.5.1, también cuándo caduca la conexión (`connection`) y datos básicos del sitio (`site`): zona horaria, versión de WordPress y si están activos Yoast, Elementor, Elementor Pro y WPML o Polylang. |
 | `wp-connect-mcp-get-template-status` | Comprueba si hay plantillas publicadas de Elementor Pro que se aplican a la entrada y al archivo del blog, y lista todas las de cada tipo con sus condiciones. |
 | `wp-connect-mcp-create-post` | Crea una entrada como borrador, pendiente, programada o publicada. Devuelve un resumen sin el contenido. |
 | `wp-connect-mcp-update-post` | Modifica solo los campos indicados de una entrada creada por el usuario; también la publica. Puede cambiar solo unos fragmentos del contenido (`replace`) sin reenviarlo entero. Devuelve un resumen sin el contenido. |
@@ -80,7 +80,7 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
 | `list-posts` | `search` (texto en título y contenido), `status` (lista de `draft`, `pending`, `future`, `publish`; por defecto todos), `category` (ID), `per_page` (1–50, por defecto 20), `page`, `lang`. Devuelve también `link` y `categories`; ordena por última modificación. |
 | `list-categories` | `search`, `per_page` (1–100, por defecto 100), `page`, `lang`. |
 | `get-post` | `id` (obligatorio). |
-| `get-current-user` | Sin campos. |
+| `get-current-user` | Sin campos. Devuelve `connection` (`expires`, `expires_at` en UTC y `days_left`; `null` si no caduca) y `site` (`timezone`, `gmt_offset`, `wordpress_version`, `yoast_active`, `elementor_active`, `elementor_pro_active`, `languages_plugin`: `wpml`, `polylang` o `none`). `scheduled_date` sin desfase se interpreta en `site.timezone`. |
 | `get-template-status` | Sin campos. |
 | `create-post` | `title` (obligatorio), `slug`, `content` o `content_ref`, `excerpt`, `status`, `scheduled_date`, `categories`, `tags`, `seo_title`, `seo_description`, `focus_keyword`, `featured_image`, `reviewed_by`, `return_content`. |
 | `update-post` | `id` (obligatorio), cualquiera de los campos de `create-post` y `replace` (en lugar de `content` o `content_ref`). Solo cambia los que se envían. |
@@ -235,7 +235,7 @@ Qué hace la página por dentro (desde la 0.5.0):
 - **La contraseña solo vale para el MCP:** en el resto de la API REST (`wp/v2`, `batch`, también `/connect`) y en XML-RPC responde 403. Y el MCP solo acepta contraseñas creadas por el plugin.
 - **Si el texto se filtra después de usarlo** (historial de la conversación, una transcripción), no sirve: el código ya está gastado o caducado, y la credencial no aparece en él.
 - **Revocar las anteriores:** la casilla «Revocar mis conexiones anteriores con Claude al conectar» viene marcada; se desmarca solo para usar Claude en varios equipos.
-- **Caducidad:** cada conexión caduca a los 30 días de crearla o renovarla (filtro `wp_connect_mcp_connection_days`; 0, sin caducidad). Caducada, el MCP responde 401 `wp_connect_mcp_connection_expired` y sus enlaces de `prepare-upload` y `prepare-content` dejan de valer. Las creadas antes de la 0.5.0 reciben los 30 días desde su primer uso tras actualizar.
+- **Caducidad:** cada conexión caduca a los 30 días de crearla o renovarla (filtro `wp_connect_mcp_connection_days`; 0, sin caducidad). Caducada, el MCP responde 401 `wp_connect_mcp_connection_expired` y sus enlaces de `prepare-upload` y `prepare-content` dejan de valer. Desde la 0.5.1, `get-current-user` da los días que quedan (`connection.days_left`), para avisar antes. Las creadas antes de la 0.5.0 reciben los 30 días desde su primer uso tras actualizar.
 - **Tus conexiones con Claude:** la página lista las del usuario con su creación, último uso y caducidad, y botones **Renovar** (30 días más, solo con algún paquete) y **Revocar** (deja de funcionar al momento). Solo actúan sobre conexiones del propio usuario creadas por el plugin. La página recuerda revocar la conexión al terminar el trabajo o si el usuario es temporal.
 - **Nombre de la conexión:** `wp-connect-mcp-` más el dominio con guiones (por ejemplo, `wp-connect-mcp-example-com`).
 - **Si no están disponibles las contraseñas de aplicación** (sitio sin HTTPS o desactivadas por un plugin de seguridad), la página lo explica y no ofrece el botón.
@@ -294,6 +294,7 @@ Las fechas sin zona horaria se interpretan en la zona del sitio (*Ajustes → Ge
 - **Leer el sitio:** con *Leer el sitio*, cualquier rol con `edit_posts` lee lo publicado de todos los autores, incluido el contenido de las páginas. Es información pública; no da acceso a borradores, privadas ni contenido con contraseña de otros.
 - **Credencial en el equipo:** queda en `~/.claude.json` (no en el historial de la terminal ni en el de la conversación: ni la página ni el comando la muestran). Es revocable, caduca y solo vale para el MCP de ese usuario.
 - **Caducidad:** desde la 0.5.0, 30 días desde que se crea o renueva (ver «Conexión»).
+- **Datos del sitio en `get-current-user`** (desde la 0.5.1): zona horaria, versión de WordPress y si están activos Yoast, Elementor, Elementor Pro y WPML o Polylang. Es lo que ya enseñan el índice público de la API (`/wp-json/`), el feed o el escritorio a quien tiene `edit_posts`; sin rutas, ajustes ni la lista completa de plugins.
 - **Log de WordPress:** si el sitio tiene `WP_DEBUG_LOG` activo, comprobar que `wp-content/debug.log` no se puede descargar desde internet. En `example.com` sí se podía; es un problema del sitio, no del plugin.
 - **Cortafuegos del sitio:** si un WAF (CrowdSec, Wordfence, Cloudflare) bloquea la IP, la respuesta no llega a WordPress, así que el plugin no puede cambiarla: Claude recibe la página HTML del cortafuegos en lugar de JSON. Hay que esperar a que se levante el bloqueo o pedir a sistemas que lo levante, y no reintentar en bucle. Para evitarlo, `schedule-posts` y llamadas en serie (ver «Varias entradas, una llamada»).
 - **Aviso de deprecación:** el adapter MCP incluido deja un aviso en el log en cada petición. No afecta al funcionamiento.
@@ -400,7 +401,7 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 - `tools/list` devuelve solo las herramientas de los paquetes del usuario: las veinte con los siete, seis solo con *Leer*. Sin paquetes, `initialize` da 403.
 - La contraseña de la conexión da 403 (`wp_connect_mcp_password_scope`) en `wp/v2/users/me` y en `wp/v2/posts`; una contraseña creada a mano en el perfil da 403 en el MCP.
 - Con algún paquete, una contraseña creada a mano en el perfil del mismo usuario da error (`wp_connect_mcp_api_blocked`) en `wp/v2/users/me`; quitándole todos los paquetes, vuelve a funcionar. El usuario sigue pudiendo entrar en el escritorio y ver la vista previa de sus borradores.
-- `get-current-user` devuelve `version` (la del plugin) y `password_scope: "mcp"`.
+- `get-current-user` devuelve `version` (la del plugin) y `password_scope: "mcp"`; desde la 0.5.1, `connection.days_left` coincide con la caducidad de *Tus conexiones con Claude* (y `expires: false` con el filtro `wp_connect_mcp_connection_days` a 0), y `site` con la zona horaria de *Ajustes → Generales* y los plugins activos.
 - `create-category`: crea una categoría y, repetida con el mismo nombre o slug, devuelve la misma con `created: false`; sin el paquete, `Permission denied`. `create-post` con una etiqueta que no existe: con el paquete se crea; sin él, error con la lista de las que faltan y no se crea la entrada.
 - *Leer el sitio*: `list-published-posts` incluye entradas publicadas de otros autores; `list-pages`, las páginas publicadas; `get-published` devuelve el esquema sin `content` y, con `include_content: true`, el contenido. Un borrador, una privada o una página con contraseña dan el mismo error que un ID inexistente.
 - Con *Leer* + *Escribir*, `trash-post` da `Permission denied`. Quitar todos los paquetes a un usuario revoca sus conexiones (`claude mcp get` deja de conectar) y queda en el registro.

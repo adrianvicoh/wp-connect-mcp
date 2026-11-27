@@ -44,6 +44,32 @@ final class Connections
         return isset($map[$uuid]) ? (int) $map[$uuid] : null;
     }
 
+    /**
+     * Caducidad de la conexión con la que se ha autenticado esta petición (solo la propia).
+     *
+     * @return array{expires: bool, expires_at: ?string, days_left: ?int}
+     */
+    public static function current(): array
+    {
+        $none = ['expires' => false, 'expires_at' => null, 'days_left' => null];
+        $uuid = function_exists('rest_get_authenticated_app_password') ? rest_get_authenticated_app_password() : null;
+        $userId = get_current_user_id();
+        if (!is_string($uuid) || '' === $uuid || $userId <= 0) {
+            return $none;
+        }
+
+        $expires = self::expiresAt($userId, $uuid);
+        if (null === $expires || 0 === $expires) {
+            return $none;
+        }
+
+        return [
+            'expires' => true,
+            'expires_at' => gmdate('c', $expires),
+            'days_left' => max(0, (int) floor(($expires - time()) / DAY_IN_SECONDS)),
+        ];
+    }
+
     public static function isExpired(int $userId, string $uuid): bool
     {
         $expires = self::expiresAt($userId, $uuid);
