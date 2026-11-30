@@ -17,8 +17,11 @@ defined('ABSPATH') || exit;
  * estas (Guard::canConnect()), para que toda conexión quede limitada.
  *
  * Además, un usuario con algún paquete de Claude no puede usar la API de WordPress con otras credenciales:
- * ni contraseñas de aplicación creadas a mano (REST y XML-RPC) ni XML-RPC con su contraseña normal. Sin
- * excepciones por usuario. El escritorio (wp-admin, y la API que usa con la sesión del navegador) no cambia.
+ * ni contraseñas de aplicación creadas a mano (REST y XML-RPC) ni XML-RPC con su contraseña normal. El
+ * escritorio (wp-admin, y la API que usa con la sesión del navegador) no cambia. Desde la 0.5.2 quedan
+ * fuera los administradores (`manage_options`), para que puedan usar a la vez otras integraciones como
+ * Novamira: ya controlan el sitio desde el escritorio y el bloqueo no los limitaba. Filtro:
+ * wp_connect_mcp_api_exempt. La contraseña de la conexión sigue valiendo solo para el MCP.
  */
 final class ApplicationPasswordScope
 {
@@ -59,14 +62,15 @@ final class ApplicationPasswordScope
     }
 
     /**
-     * Contraseñas de aplicación que no son del plugin: rechazadas para cualquier usuario con paquetes.
+     * Contraseñas de aplicación que no son del plugin: rechazadas para cualquier usuario con paquetes,
+     * salvo los exentos (administradores).
      *
      * @param \WP_User $user
      * @param array<string, mixed> $item
      */
     public static function blockOtherPasswords(WP_Error $error, $user, $item): void
     {
-        if (self::isPluginPassword($item) || !self::hasPackages($user)) {
+        if (self::isPluginPassword($item) || !self::isRestricted($user)) {
             return;
         }
 
@@ -75,14 +79,15 @@ final class ApplicationPasswordScope
     }
 
     /**
-     * XML-RPC con usuario y contraseña (normal o de aplicación): rechazado para cualquier usuario con paquetes.
+     * XML-RPC con usuario y contraseña (normal o de aplicación): rechazado para cualquier usuario con paquetes,
+     * salvo los exentos (administradores).
      *
      * @param mixed $user
      * @return mixed
      */
     public static function blockXmlRpcLogin($user)
     {
-        if (!defined('XMLRPC_REQUEST') || !XMLRPC_REQUEST || !self::hasPackages($user)) {
+        if (!defined('XMLRPC_REQUEST') || !XMLRPC_REQUEST || !self::isRestricted($user)) {
             return $user;
         }
 
@@ -126,11 +131,23 @@ final class ApplicationPasswordScope
     }
 
     /**
+     * Usuarios que no pueden usar la API fuera del MCP: los que tienen algún paquete y no están exentos.
+     * Por defecto quedan exentos los que pueden `manage_options` (administradores del sitio).
+     *
      * @param mixed $user
      */
-    private static function hasPackages($user): bool
+    public static function isRestricted($user): bool
     {
-        return $user instanceof WP_User && Grants::hasAny((int) $user->ID);
+        if (!$user instanceof WP_User || !Grants::hasAny((int) $user->ID)) {
+            return false;
+        }
+
+        return !self::isExempt($user);
+    }
+
+    public static function isExempt(WP_User $user): bool
+    {
+        return (bool) apply_filters('wp_connect_mcp_api_exempt', user_can($user, 'manage_options'), $user);
     }
 
     /**

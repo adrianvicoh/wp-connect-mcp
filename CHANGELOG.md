@@ -2,6 +2,13 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.2 (sin publicar)
+
+Reunión del 30/11/2026: un administrador con paquetes no podía conectar Novamira con su contraseña de aplicación.
+
+- **Los administradores quedan fuera del bloqueo de la API (cambia el comportamiento).** Un usuario que puede `manage_options` conserva sus contraseñas de aplicación creadas a mano y XML-RPC aunque tenga paquetes, así que puede usar a la vez este MCP y Novamira u otras integraciones. Para Autores y Editores con paquetes no cambia nada (`wp_connect_mcp_api_blocked`). Filtro nuevo `wp_connect_mcp_api_exempt` (valor por defecto y `WP_User`) para cambiar quién queda exento. *Usuarios → Acceso de Claude* lo avisa.
+- No cambian la contraseña de la conexión (solo vale para el MCP), lo que acepta el MCP, los paquetes ni las herramientas. Para Novamira sigue haciendo falta `wp_connect_mcp_keep_default_server` si usa el servidor por defecto del adapter.
+
 ## 0.5.1 (sin publicar)
 
 Mejoras vistas al revisar el plugin de posts `post-create-wwwarcelona` 0.7.6 (27/11/2026), a petición de Adrián.
