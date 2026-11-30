@@ -353,6 +353,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 ### 30/11/2026 (0.5.2)
 
+- `.gitignore` ignora todo lo que no esté ya versionado salvo `includes/` y `vendor/` (petición de Adrián): el acta de la reunión deja de salir como pendiente. Un fichero nuevo fuera de esas carpetas se añade con `git add -f`.
 - Reunión del 30/11/2026: un administrador con paquetes no podía conectar Novamira. Causa: `ApplicationPasswordScope::blockOtherPasswords()` (y `blockXmlRpcLogin()` en XML-RPC). A elección de Adrián, exentos los usuarios con `manage_options` (`isRestricted()`, `isExempt()`, filtro `wp_connect_mcp_api_exempt`), aviso en *Acceso de Claude*, README, CHANGELOG y ALTERNATIVAS. Versión 0.5.2: commit `d8bcfce` y zip `wp-connect-mcp-0.5.2.zip` (sustituye al de la 0.5.1). El acta de la reunión no se versiona (repositorio público, con nombres de personas y clientes). El informe de seguridad y su artifact siguen sin actualizar (pendiente ya anotado).
 
 - Convertido [docs/20261130_reunion.md](docs/20261130_reunion.md) de texto plano a Markdown: título, secciones temáticas, listas y checklist de acciones, conservando las citas aproximadas.

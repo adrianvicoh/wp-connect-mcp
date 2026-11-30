@@ -1,5 +1,10 @@
-headers.txt
-tools.json
+# Se ignora todo lo que no esté ya versionado. Los ficheros versionados siguen
+# versionados; uno nuevo fuera de includes/ y vendor/ se añade con «git add -f».
+# Entre lo ignorado: actas de reuniones (repositorio público), headers.txt,
+# tools.json y el zip de cada versión (se genera en la raíz con git archive; ver AGENTS.md).
+/*
 
-# Zip de cada versión (se genera en la raíz con git archive; ver AGENTS.md)
-/wp-connect-mcp-*.zip
+# El código nuevo sí aparece, para que no se quede fuera del commit ni del zip.
+!/.gitignore
+!/includes/
+!/vendor/
