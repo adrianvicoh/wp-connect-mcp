@@ -293,7 +293,7 @@ Si no se aceptan estas condiciones: alternativa **B** (solo staging) o **H** (fi
 - ¿Qué rol estándar se da a los usuarios de marketing: Autor (puede programar) o Colaborador (solo deja pendientes)?
 - ¿El agente puede editar entradas ya publicadas? Recomendación: no.
 - ~~¿Puede crear etiquetas nuevas o solo usar las existentes?~~ Decidido el 04/11/2026 (0.4.5): solo con el paquete *Categorías y etiquetas* o `manage_categories`.
-- En sitios con Novamira, ¿se mantiene el servidor MCP por defecto (`wp_connect_mcp_keep_default_server`) o se separa Novamira de los sitios con marketing?
+- En sitios con Novamira, ¿se separa Novamira de los sitios con marketing? (Desde el 01/12/2026 se sabe que Novamira no necesita el servidor MCP por defecto ni `wp_connect_mcp_keep_default_server`: usa su propia copia del adapter. Los dos conviven desde la 0.5.3.)
 - ¿Se mantienen los paquetes *Leer*, *Escribir* y *Papelera*, o se agrupan en un paquete por plugin de skills?
 - ¿Quién otorga y revisa los paquetes en cada sitio: sistemas, el responsable del proyecto o marketing?
 - ¿Cada cuánto se rotan las contraseñas y quién lo hace?

@@ -4,6 +4,9 @@
 # tools.json y el zip de cada versión (se genera en la raíz con git archive; ver AGENTS.md).
 /*
 
+# Explícito, por si cambia la regla anterior: actas de reuniones (nombres de personas y clientes).
+/docs/20261130_reunion.md
+
 # El código nuevo sí aparece, para que no se quede fuera del commit ni del zip.
 !/.gitignore
 !/includes/

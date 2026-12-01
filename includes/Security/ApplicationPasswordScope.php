@@ -32,6 +32,13 @@ final class ApplicationPasswordScope
      */
     private static $pluginPassword = false;
 
+    /**
+     * Si blockOtherPasswords() está comprobando un usuario (para detectar la reentrada).
+     *
+     * @var bool
+     */
+    private static $checking = false;
+
     public static function register(): void
     {
         add_action('application_password_did_authenticate', [self::class, 'remember'], 10, 2);
@@ -70,7 +77,26 @@ final class ApplicationPasswordScope
      */
     public static function blockOtherPasswords(WP_Error $error, $user, $item): void
     {
-        if (self::isPluginPassword($item) || !self::isRestricted($user)) {
+        if (self::isPluginPassword($item)) {
+            return;
+        }
+
+        // Reentrada: algo dentro de la comprobación (un filtro de otro plugin) ha pedido el usuario actual y
+        // WordPress vuelve a autenticar la misma contraseña. Se rechaza esta vuelta interior, sin registro, para
+        // cortar el bucle; la decisión la toma la vuelta exterior, que es la que fija el usuario.
+        if (self::$checking) {
+            $error->add('wp_connect_mcp_api_reentry', self::BLOCKED_MESSAGE);
+            return;
+        }
+
+        self::$checking = true;
+        try {
+            $restricted = self::isRestricted($user);
+        } finally {
+            self::$checking = false;
+        }
+
+        if (!$restricted) {
             return;
         }
 
@@ -145,9 +171,17 @@ final class ApplicationPasswordScope
         return !self::isExempt($user);
     }
 
+    /**
+     * Se llama mientras WordPress autentica la contraseña de aplicación, cuando aún no hay usuario actual.
+     * Por eso no usa user_can(): los filtros de capacidades de otros plugins (user_has_cap, map_meta_cap)
+     * pueden pedir el usuario actual, eso vuelve a autenticar la contraseña y entra en bucle hasta agotar la
+     * memoria (choque con Novamira, 01/12/2026). Se leen las capacidades del rol guardadas en el propio usuario.
+     */
     public static function isExempt(WP_User $user): bool
     {
-        return (bool) apply_filters('wp_connect_mcp_api_exempt', user_can($user, 'manage_options'), $user);
+        $admin = !empty($user->allcaps['manage_options']) || (is_multisite() && is_super_admin((int) $user->ID));
+
+        return (bool) apply_filters('wp_connect_mcp_api_exempt', $admin, $user);
     }
 
     /**

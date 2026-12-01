@@ -2,6 +2,15 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.3 (sin publicar)
+
+Choque con Novamira en un sitio de cliente (01/12/2026): con la 0.5.2 activa, toda conexión a Novamira daba un error 500 por memoria agotada.
+
+- **Corregido un bucle infinito al autenticar contraseñas de aplicación creadas a mano.** Con un administrador con paquetes, la comprobación de la 0.5.2 llamaba a `user_can()` mientras WordPress autenticaba la contraseña. Si otro plugin del sitio pide el usuario actual dentro de un filtro de capacidades, WordPress volvía a autenticar y el ciclo se repetía hasta agotar la memoria. Ahora la exención de los administradores se decide por las capacidades de su rol, sin filtros de capacidades (sigue el filtro `wp_connect_mcp_api_exempt`), y la comprobación tiene un candado contra la reentrada (`wp_connect_mcp_api_reentry`).
+- **Cambia el comportamiento en un caso raro:** un `manage_options` que un plugin conceda solo por filtro ya no deja exento al usuario.
+- Corregido en la documentación: Novamira no necesita `wp_connect_mcp_keep_default_server`; lleva su propia copia del MCP Adapter y sus propios servidores.
+- No cambian la contraseña de la conexión, lo que acepta el MCP, los paquetes ni las herramientas.
+
 ## 0.5.2 (sin publicar)
 
 Reunión del 30/11/2026: un administrador con paquetes no podía conectar Novamira con su contraseña de aplicación.

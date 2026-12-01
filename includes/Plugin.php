@@ -144,7 +144,8 @@ final class Plugin
 
     /**
      * El adapter crea por defecto /wp-json/mcp/mcp-adapter-default-server, con execute-ability y acceso con
-     * solo `read`. Se desactiva salvo que el sitio lo necesite (Novamira): filtro wp_connect_mcp_keep_default_server.
+     * solo `read`. Se desactiva salvo que otro plugin lo necesite: filtro wp_connect_mcp_keep_default_server. Novamira no:
+     * lleva su propia copia del adapter (con prefijo) y sus propios servidores.
      */
     public static function defaultServer(bool $create): bool
     {
