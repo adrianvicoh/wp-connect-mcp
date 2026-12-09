@@ -27,17 +27,19 @@ final class Guard
 {
     /**
      * Máximo de ejecuciones por usuario y hora de las abilities que escriben. Filtro: wp_connect_mcp_rate_limits.
-     * En schedule-posts cuenta cada entrada del lote, no cada llamada.
+     * En schedule-posts cuenta cada entrada del lote, no cada llamada. Cada contador se reinicia
+     * a la hora en punto (UTC). Para quitar el límite de una ability en un sitio, el filtro puede
+     * darle 0; no quitarla de aquí, porque solo se cuentan las que están en esta lista.
      */
     private const RATE_LIMITS = [
-        CreatePost::NAME => 30,
-        CreateTranslation::NAME => 30,
+        CreatePost::NAME => 200,
+        CreateTranslation::NAME => 200,
         UpdatePost::NAME => 120,
         SchedulePosts::NAME => 120,
         UploadMedia::NAME => 60,
-        PrepareUpload::NAME => 60,
-        PrepareContent::NAME => 60,
-        UpdateMedia::NAME => 60,
+        PrepareUpload::NAME => 400,
+        PrepareContent::NAME => 400,
+        UpdateMedia::NAME => 400,
         TrashPost::NAME => 30,
         CreateCategory::NAME => 10,
     ];

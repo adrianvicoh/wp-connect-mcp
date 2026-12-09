@@ -2,6 +2,14 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.4 (sin publicar)
+
+Lote del 26/11/2026: el límite por hora obligó a subir los posts en tandas de 30 y a esperar horas entre una y otra.
+
+- **Límites por hora más altos:** `create-post` y `create-translation` pasan de 30 a 200; `prepare-content`, `prepare-upload` y `update-media`, de 60 a 400. Alcanzan para un lote de unos 50 posts con dos idiomas en la misma hora y siguen cortando un agente en bucle. Los demás límites no cambian.
+- Documentado que los contadores se reinician a cada hora en punto (UTC) y que el filtro `wp_connect_mcp_rate_limits` con 0 quita el límite de una herramienta.
+- No cambian los paquetes, los permisos ni las herramientas.
+
 ## 0.5.3 (sin publicar)
 
 Choque con Novamira en un sitio de cliente (01/12/2026): con la 0.5.2 activa, toda conexión a Novamira daba un error 500 por memoria agotada.
