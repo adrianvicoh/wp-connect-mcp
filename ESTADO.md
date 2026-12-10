@@ -4,7 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.6.0 (11/12/2026, en `main` sin tag ni push, sin subir a ningún sitio): puntos 36, 37 y 38 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián («Aplicar todo» tras el análisis).** Veintiuna herramientas y ocho paquetes:
+- **Versión 0.6.0 (11/12/2026, commit `9eedb86` en `main` sin tag ni push y zip `wp-connect-mcp-0.6.0.zip`, sin subir a ningún sitio): puntos 36, 37 y 38 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián («Aplicar todo» tras el análisis).** Veintiuna herramientas y ocho paquetes:
   - `find-media` (puntos 37 y 38, en *Escribir* y en *Medios compartidos*): busca imágenes por nombre de archivo, sin cambiar nada. Con `check_usage` dice si cada imagen propia se usa (`in_use`, `used_in`). Uso calculado en `Support/MediaUsage.php`;
   - paquete nuevo *Medios compartidos* (punto 37): `find-media` con las imágenes de todos y `featured_image` con una imagen de otro usuario, con `upload_files`. `update-media` sigue solo con las propias;
   - aviso por correo al publicarse una entrada programada (punto 36): direcciones por usuario en *Conectar con Claude* (hasta 5) y `wp_mail` en `transition_post_status` de `future` a `publish` (`Support/PublishNotice.php`). Cada envío, en el registro de uso;
@@ -380,7 +380,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 - Analizados los requisitos de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído). Pendientes sin código: el 7 (espera a marketing), el 14 (imposible en el plugin), el 32 (reproducir en el sitio), el 34 y el 35 (organización). Nuevos y programables: el 36, el 37 y el 38. Adrián pidió aplicarlos tal como se recomendaron.
 - Código: `Abilities/FindMedia.php`, `Support/MediaUsage.php` y `Support/PublishNotice.php`. También `Grants` (paquete y `has()`), `PostExtras` y `PostInput` (`featured_image`), `Plugin` (registro y descripción del servidor) y `ConnectPage` (formulario del aviso, op `notify`). Versión 0.6.0. `composer dump-autoload` no cambia `vendor/` (PSR-4).
 - `php -l` sin errores. Simulación fuera de WordPress (en el scratchpad de la sesión, no versionada): 47 de 47 (paquetes, `featured_image`, `find-media`, consultas de uso y aviso) y 6 de 6 (formulario y guardado en la página).
-- Documentación: README (tablas, campos, «Aviso por correo», seguridad y lista de comprobación), CHANGELOG. El informe de seguridad (sigue en la 0.4.7) no se toca: se añade la 0.6.0 a su pendiente.
+- Documentación: README (tablas, campos, «Aviso por correo», seguridad y lista de comprobación), CHANGELOG y ALTERNATIVAS. Commit `9eedb86` y zip `wp-connect-mcp-0.6.0.zip` (sustituye al de la 0.5.4). El informe de seguridad (sigue en la 0.4.7) no se toca: se añade la 0.6.0 a su pendiente.
 
 ### 09/12/2026 (0.5.4)
 
