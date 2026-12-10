@@ -6,6 +6,7 @@ use WP_Application_Passwords;
 use WpConnectMcp\Abilities\CreateCategory;
 use WpConnectMcp\Abilities\CreatePost;
 use WpConnectMcp\Abilities\CreateTranslation;
+use WpConnectMcp\Abilities\FindMedia;
 use WpConnectMcp\Abilities\GetCurrentUser;
 use WpConnectMcp\Abilities\GetLanguages;
 use WpConnectMcp\Abilities\GetPost;
@@ -57,7 +58,7 @@ final class Grants
         ],
         'posts-escritura' => [
             'label' => 'Escribir',
-            'description' => 'Crear, editar, programar y publicar sus entradas (según su rol), enviar su contenido desde un archivo, y subir sus imágenes y cambiar su texto alternativo.',
+            'description' => 'Crear, editar, programar y publicar sus entradas (según su rol), enviar su contenido desde un archivo, y subir, buscar y cambiar el texto alternativo de sus imágenes.',
             'abilities' => [
                 CreatePost::NAME,
                 UpdatePost::NAME,
@@ -66,6 +67,7 @@ final class Grants
                 PrepareUpload::NAME,
                 PrepareContent::NAME,
                 UpdateMedia::NAME,
+                FindMedia::NAME,
             ],
         ],
         'posts-papelera' => [
@@ -105,7 +107,19 @@ final class Grants
                 CreateTranslation::NAME,
             ],
         ],
+        self::SHARED_MEDIA => [
+            'label' => 'Medios compartidos',
+            'description' => 'Buscar también las imágenes que otros usuarios han subido a Medios y usarlas como imagen destacada de sus entradas. No cambia esas imágenes (ni el archivo, ni el texto alternativo, ni el título).',
+            'abilities' => [
+                FindMedia::NAME,
+            ],
+        ],
     ];
+
+    /**
+     * Paquete que permite usar en featured_image y ver en find-media imágenes subidas por otros usuarios.
+     */
+    public const SHARED_MEDIA = 'medios-compartidos';
 
     /**
      * @return list<string>
@@ -120,6 +134,11 @@ final class Grants
     public static function hasAny(int $userId): bool
     {
         return $userId > 0 && [] !== self::packagesOf($userId);
+    }
+
+    public static function has(string $package, int $userId): bool
+    {
+        return $userId > 0 && in_array($package, self::packagesOf($userId), true);
     }
 
     public static function allows(string $ability, int $userId): bool

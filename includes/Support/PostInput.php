@@ -84,7 +84,7 @@ final class PostInput
             'featured_image' => [
                 'type' => 'integer',
                 'minimum' => 0,
-                'description' => 'ID de una imagen subida por el usuario de la conexión; 0 quita la imagen destacada.',
+                'description' => 'ID de una imagen subida por el usuario de la conexión (con el paquete Medios compartidos, también de otro usuario; ver find-media); 0 quita la imagen destacada.',
             ],
             'reviewed_by' => [
                 'type' => 'string',

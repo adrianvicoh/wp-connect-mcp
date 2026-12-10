@@ -2,6 +2,16 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.6.0 (sin publicar)
+
+Puntos 36, 37 y 38 de los requisitos del plugin de posts (reunión del 09/12/2026 y lote del 26/11/2026 en la web de la agencia).
+
+- **Nueva herramienta `find-media`** (solo lectura, paquetes *Escribir* y *Medios compartidos*): busca imágenes de *Medios* por nombre de archivo y da `id`, URL, tamaño, `alt` y autor. Sin *Medios compartidos*, solo las del usuario. Con `check_usage`, dice si cada imagen propia se usa en el sitio (`in_use`, `used_in`) para retirar a mano las copias sin uso. Veintiuna herramientas.
+- **Paquete nuevo *Medios compartidos*** (`medios-compartidos`), que no se da a nadie automáticamente: `find-media` con las imágenes de todos los usuarios y `featured_image` con una imagen subida por otro usuario (por ejemplo, subida a mano a *Medios*). Exige `upload_files`. No permite cambiar ni borrar imágenes ajenas. Ocho paquetes.
+- Quien tiene *Escribir* recibe con él `find-media`, solo con sus imágenes.
+- **Aviso por correo al publicarse una entrada programada:** en *Herramientas → Conectar con Claude*, cada usuario puede poner hasta 5 direcciones. Cuando una entrada programada suya pasa a publicada, el sitio les envía un correo con `wp_mail` (título, dirección, fecha y si lleva imagen destacada) y lo anota en el registro de uso. No es una herramienta del MCP.
+- No se añade una herramienta para borrar medios: en WordPress, enviar una imagen a la papelera suele borrarla definitivamente (`MEDIA_TRASH` desactivado por defecto), y el plugin no borra nada definitivamente.
+
 ## 0.5.4 (sin publicar)
 
 Lote del 26/11/2026: el límite por hora obligó a subir los posts en tandas de 30 y a esperar horas entre una y otra.

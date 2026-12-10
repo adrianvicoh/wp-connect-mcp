@@ -4,6 +4,7 @@ namespace WpConnectMcp\Support;
 
 use WP_Error;
 use WP_Post;
+use WpConnectMcp\Security\Grants;
 
 defined('ABSPATH') || exit;
 
@@ -78,10 +79,10 @@ final class PostExtras
                     return new WP_Error('wp_connect_mcp_invalid_featured_image', 'featured_image no corresponde a una imagen.', ['status' => 400]);
                 }
 
-                if ((int) $attachment->post_author !== get_current_user_id()) {
+                if ((int) $attachment->post_author !== get_current_user_id() && !self::canUseSharedMedia()) {
                     return new WP_Error(
                         'wp_connect_mcp_not_own_media',
-                        'Solo se puede usar una imagen subida por este usuario.',
+                        'Solo se puede usar una imagen subida por este usuario. Para usar las de otros usuarios hace falta el paquete Medios compartidos.',
                         ['status' => 403]
                     );
                 }
@@ -91,6 +92,15 @@ final class PostExtras
         }
 
         return $extras;
+    }
+
+    /**
+     * Imagen de otro usuario como destacada (punto 37 de post-create-wwwarcelona): con el paquete
+     * Medios compartidos y upload_files, como en la biblioteca de Medios del escritorio. No permite editarla.
+     */
+    private static function canUseSharedMedia(): bool
+    {
+        return current_user_can('upload_files') && Grants::has(Grants::SHARED_MEDIA, get_current_user_id());
     }
 
     /**

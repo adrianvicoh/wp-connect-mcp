@@ -7,6 +7,7 @@ use WP_User;
 use WpConnectMcp\Plugin;
 use WpConnectMcp\Security\Connections;
 use WpConnectMcp\Security\Grants;
+use WpConnectMcp\Support\PublishNotice;
 
 defined('ABSPATH') || exit;
 
@@ -14,7 +15,8 @@ defined('ABSPATH') || exit;
  * Herramientas → Conectar con Claude: da un texto para pegar en Claude Code con un código de un solo uso
  * (ConnectCode). Claude ejecuta el comando del texto, que cambia el código por la credencial y la guarda con
  * `claude mcp add` sin mostrarla. La página no muestra nunca la contraseña de aplicación.
- * También lista las conexiones del usuario, con su caducidad, y permite renovarlas o revocarlas.
+ * También lista las conexiones del usuario, con su caducidad, y permite renovarlas o revocarlas, y guarda
+ * a qué direcciones avisar cuando se publica una entrada programada suya (PublishNotice).
  */
 final class ConnectPage
 {
@@ -154,6 +156,7 @@ PROMPT;
         }
 
         self::renderConnections($user);
+        self::renderPublishNotice($user);
         echo '</div>';
     }
 
@@ -213,6 +216,23 @@ PROMPT;
             return Connections::revoke($userId, $uuid)
                 ? __('Conexión revocada: deja de funcionar ahora. Quítala también de Claude Code si la tenías guardada.', 'wp-connect-mcp')
                 : new WP_Error('wp_connect_mcp_connection_not_found', __('No se ha encontrado esa conexión.', 'wp-connect-mcp'));
+        }
+
+        if ('notify' === $op) {
+            $raw = sanitize_textarea_field(wp_unslash((string) ($_POST['wp_connect_mcp_notify'] ?? '')));
+            if ('' !== trim($raw) && !Grants::hasAny($userId)) {
+                return new WP_Error('wp_connect_mcp_no_access', __('Tu usuario no tiene acceso a Claude en este sitio: no se puede activar el aviso.', 'wp-connect-mcp'));
+            }
+
+            $saved = PublishNotice::save($userId, $raw);
+            if (is_wp_error($saved)) {
+                return $saved;
+            }
+
+            return $saved
+                /* translators: %s: direcciones */
+                ? sprintf(__('Aviso guardado. Cuando se publique a su hora una entrada programada tuya, se avisará a: %s.', 'wp-connect-mcp'), implode(', ', $saved))
+                : __('Aviso desactivado: no se enviará ningún correo.', 'wp-connect-mcp');
         }
 
         if ('renew' === $op) {
@@ -358,6 +378,28 @@ PROMPT;
         }
         echo '</tbody></table>';
         echo '<p>' . esc_html__('Si el usuario es temporal o has terminado el trabajo, revoca la conexión. Si crees que alguien ha visto el texto antes de usarlo, revoca también la conexión que haya creado.', 'wp-connect-mcp') . '</p>';
+    }
+
+    /**
+     * Direcciones a las que avisar cuando se publica a su hora una entrada programada del usuario.
+     */
+    private static function renderPublishNotice(WP_User $user): void
+    {
+        echo '<h2>' . esc_html__('Aviso por correo al publicarse una entrada programada', 'wp-connect-mcp') . '</h2>';
+        echo '<p>' . esc_html__('Cuando una entrada programada de este usuario se publique a su hora, el sitio enviará un correo con el título, la dirección, la fecha y si lleva imagen destacada. Al programarla no se envía nada. Claude no puede cambiar estas direcciones.', 'wp-connect-mcp') . '</p>';
+        echo '<form method="post" style="max-width:60rem">';
+        wp_nonce_field(self::MANAGE);
+        echo '<input type="hidden" name="wp_connect_mcp_op" value="notify">';
+        printf(
+            '<p><label for="wp-connect-mcp-notify">%s</label><br><input type="text" id="wp-connect-mcp-notify" name="wp_connect_mcp_notify" class="large-text" value="%s" placeholder="%s"></p>',
+            /* translators: %d: máximo */
+            esc_html(sprintf(__('Direcciones separadas por comas (como mucho %d). Vacío, sin aviso.', 'wp-connect-mcp'), PublishNotice::MAX_RECIPIENTS)),
+            esc_attr(implode(', ', PublishNotice::recipients((int) $user->ID))),
+            esc_attr__('marketing@example.com', 'wp-connect-mcp')
+        );
+        echo '<p>' . esc_html__('El correo sale cuando WordPress publica la entrada, que depende de su tarea programada (cron): en sitios con pocas visitas puede llegar con unos minutos de retraso. Si no llega, comprueba con soporte técnico que el sitio envía correo.', 'wp-connect-mcp') . '</p>';
+        submit_button(esc_html__('Guardar aviso', 'wp-connect-mcp'), 'secondary', 'submit', false);
+        echo '</form>';
     }
 
     private static function renderAction(string $op, string $uuid, string $label): void
