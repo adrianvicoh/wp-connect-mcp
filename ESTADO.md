@@ -4,7 +4,8 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.6.0 (11/12/2026, commit `9eedb86` en `main` sin tag ni push y zip `wp-connect-mcp-0.6.0.zip`, sin subir a ningún sitio): puntos 36, 37 y 38 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián («Aplicar todo» tras el análisis).** Veintiuna herramientas y ocho paquetes:
+- **Versión 0.5.6 (11/12/2026, en `main` sin tag ni push, sin subir a ningún sitio): el aviso por correo pasa a ser opcional y viene desactivado**, a petición de Adrián. Hay una casilla «Activar el aviso por correo», desmarcada por defecto, en `ConnectPage`. `PublishNotice` guarda `wp_connect_mcp_publish_notify_enabled` y no envía nada sin ella. Para activarlo hace falta al menos una dirección, y al desactivarlo se conservan. Simulación: 53 de 53 y 9 de 9 en la página. También a petición de Adrián, la versión anterior pasa de 0.6.0 a 0.5.5.
+- **Versión 0.5.5 (11/12/2026, commit `9eedb86` en `main` sin tag ni push; el mensaje del commit dice 0.6.0, el número que tuvo hasta renumerarla; sin zip propio, va en el de la 0.5.6; sin subir a ningún sitio): puntos 36, 37 y 38 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián («Aplicar todo» tras el análisis).** Veintiuna herramientas y ocho paquetes:
   - `find-media` (puntos 37 y 38, en *Escribir* y en *Medios compartidos*): busca imágenes por nombre de archivo, sin cambiar nada. Con `check_usage` dice si cada imagen propia se usa (`in_use`, `used_in`). Uso calculado en `Support/MediaUsage.php`;
   - paquete nuevo *Medios compartidos* (punto 37): `find-media` con las imágenes de todos y `featured_image` con una imagen de otro usuario, con `upload_files`. `update-media` sigue solo con las propias;
   - aviso por correo al publicarse una entrada programada (punto 36): direcciones por usuario en *Conectar con Claude* (hasta 5) y `wp_mail` en `transition_post_status` de `future` a `publish` (`Support/PublishNotice.php`). Cada envío, en el registro de uso;
@@ -89,11 +90,11 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 ### Subir y probar en el sitio de pruebas
 
-- [ ] **0.6.0** (zip `wp-connect-mcp-0.6.0.zip`, incluye la 0.5.4; sin cambios en `vendor/`). Con un Autor y la lista de comprobación del README:
+- [ ] **0.5.6** (zip `wp-connect-mcp-0.5.6.zip`, incluye la 0.5.5 y la 0.5.4; sin cambios en `vendor/`). Con un Autor y la lista de comprobación del README:
   - `find-media` con y sin *Medios compartidos*;
   - `featured_image` con una imagen subida a mano por otro usuario (rechazada sin el paquete);
   - `check_usage` con una imagen propia destacada, otra en el contenido, otra en una página de Elementor y otra sin usar;
-  - el aviso por correo con una entrada programada a 10 minutos, y que no se envía nada al programar ni al publicar un borrador.
+  - el aviso por correo: desmarcado al instalar y sin envíos; activado, con una entrada programada a 10 minutos; y que no se envía nada al programar, al publicar un borrador ni con la casilla desmarcada.
 
   Con WPML: `in_use` de una imagen usada solo en la traducción.
 - [ ] **0.5.4** (zip `wp-connect-mcp-0.5.4.zip`, incluye la 0.5.3): en un sitio, `create-post` pasa de 30 en la misma hora sin el error «máximo de N usos por hora».
@@ -130,7 +131,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 ### Versiones y documentación
 
 - [ ] Tags y release: no enviarlos por ahora (decisión de Adrián, 28/10/2026). `v0.1.0`, `v0.2.2` y `v0.3.0` existen solo en local; ninguno de la 0.3.1 ni de las 0.4.x. Crear la release cuando una versión esté probada en el sitio y se decida enviarlos. Los commits de la 0.4.10 están sin push.
-- [ ] Actualizar [docs/INFORME-SEGURIDAD.md](docs/INFORME-SEGURIDAD.md) y su artifact (sigue en la 0.4.7) con la 0.6.0 (paquete *Medios compartidos*: leer y usar como destacada imágenes de otros; el sitio envía correos a las direcciones que pone cada usuario), la 0.4.8 (paquete *Traducciones*, escrituras en tablas de WPML), la 0.4.10 (ruta de subida con token, primera ruta propia fuera del MCP) y la 0.5.0 (código de conexión y ruta `/connect`, sin contraseña en la página, caducidad, ruta `/content`, adapter 0.7.2; su «Prueba rápida» pide la contraseña, que la página ya no muestra) y la 0.5.2 (administradores exentos del bloqueo de otras credenciales; su fila «Otras credenciales del usuario de Claude» dice «sin excepción por usuario»), tras probarlas. No se tocó el 25/11/2026 para no desacompasarlo del artifact. Revisar entonces en [docs/ALTERNATIVAS.md](docs/ALTERNATIVAS.md) lo que diga «sin probar en el sitio».
+- [ ] Actualizar [docs/INFORME-SEGURIDAD.md](docs/INFORME-SEGURIDAD.md) y su artifact (sigue en la 0.4.7) con la 0.5.5 y la 0.5.6 (paquete *Medios compartidos*: leer y usar como destacada imágenes de otros; si cada usuario lo activa, el sitio envía correos a las direcciones que pone), la 0.4.8 (paquete *Traducciones*, escrituras en tablas de WPML), la 0.4.10 (ruta de subida con token, primera ruta propia fuera del MCP) y la 0.5.0 (código de conexión y ruta `/connect`, sin contraseña en la página, caducidad, ruta `/content`, adapter 0.7.2; su «Prueba rápida» pide la contraseña, que la página ya no muestra) y la 0.5.2 (administradores exentos del bloqueo de otras credenciales; su fila «Otras credenciales del usuario de Claude» dice «sin excepción por usuario»), tras probarlas. No se tocó el 25/11/2026 para no desacompasarlo del artifact. Revisar entonces en [docs/ALTERNATIVAS.md](docs/ALTERNATIVAS.md) lo que diga «sin probar en el sitio».
 
 ### Otros equipos
 
@@ -306,7 +307,8 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 | Fecha | Decisión | Motivo |
 |---|---|---|
-| 11/12/2026 | 0.6.0, puntos 36 a 38, a petición de Adrián: `find-media` en *Escribir* (solo las propias) y en el paquete nuevo *Medios compartidos* (también las de otros y `featured_image` ajena); sin editar imágenes ajenas con `update-media`; sin `trash-media`, sino `check_usage` en `find-media`; el aviso de publicación, ajustado en la página y no como herramienta | Usar imágenes subidas a mano sin dar más permisos de los que da la biblioteca de *Medios* del escritorio. El `alt` de una imagen ajena saldría en todas las páginas que la usan. Sin `MEDIA_TRASH`, enviar un medio a la papelera lo borra definitivamente. Que el agente no pueda cambiar a quién se envían correos |
+| 11/12/2026 | 0.5.6: el aviso por correo, con casilla por usuario y desactivado por defecto; las direcciones se conservan al desactivarlo. La versión 0.6.0 se renumera como 0.5.5. A petición de Adrián | Que no se envíe ningún correo sin que alguien lo active expresamente |
+| 11/12/2026 | 0.5.5, puntos 36 a 38, a petición de Adrián: `find-media` en *Escribir* (solo las propias) y en el paquete nuevo *Medios compartidos* (también las de otros y `featured_image` ajena); sin editar imágenes ajenas con `update-media`; sin `trash-media`, sino `check_usage` en `find-media`; el aviso de publicación, ajustado en la página y no como herramienta | Usar imágenes subidas a mano sin dar más permisos de los que da la biblioteca de *Medios* del escritorio. El `alt` de una imagen ajena saldría en todas las páginas que la usan. Sin `MEDIA_TRASH`, enviar un medio a la papelera lo borra definitivamente. Que el agente no pueda cambiar a quién se envían correos |
 | 09/12/2026 | 0.5.4: subir los límites por hora en lugar de quitarlos (`create-post` y `create-translation` 200; `prepare-content`, `prepare-upload` y `update-media` 400), a petición de Adrián («quitar o subir») | Un lote de unos 50 posts con dos idiomas cabe en una hora y se mantiene el freno ante un bucle del agente. Quitar la entrada de `RATE_LIMITS` impediría limitarla luego por filtro; para quitarlo en un sitio concreto basta el filtro con 0 |
 | 01/12/2026 | Choque con Novamira, a petición de Adrián: `isExempt()` decide por las capacidades del rol guardadas en el usuario (`allcaps['manage_options']`, o superadministrador en multisitio), sin `user_can()`, y `blockOtherPasswords()` rechaza sin registrarla una vuelta reentrante (código `wp_connect_mcp_api_reentry`); la decisión la toma la vuelta exterior. Ya no cuenta un `manage_options` concedido solo por un filtro (sigue el filtro `wp_connect_mcp_api_exempt`) | Durante la autenticación aún no hay usuario actual: `user_can()` ejecuta filtros de otros plugins que pueden pedirlo y volver a autenticar, en bucle. El candado cubre lo que pueda hacer lo mismo desde `wp_connect_mcp_api_exempt` o los filtros de metadatos; rechazar la vuelta interior falla del lado seguro |
 | 30/11/2026 | 0.5.2: los administradores (`manage_options`) quedan fuera del bloqueo de otras credenciales, con el filtro `wp_connect_mcp_api_exempt`. Elegido por Adrián frente a una casilla por usuario o solo un filtro. Cambia la decisión del 04/11/2026 («sin excepción por usuario») | Reunión del 30/11/2026: un administrador con paquetes no podía usar Novamira. El bloqueo protege frente a roles limitados (Autor, Editor); un administrador controla el sitio desde el escritorio y no lo limitaba. La contraseña de la conexión sigue limitada al MCP |
@@ -375,12 +377,17 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 ## Historial
 
-### 11/12/2026 (0.6.0)
+### 11/12/2026 (0.5.6)
+
+- A petición de Adrián, el aviso por correo es activable y viene desactivado: casilla en `ConnectPage::renderPublishNotice()`, `PublishNotice::enabled()` y `save()` con el estado. La versión anterior (0.6.0) se renumera como 0.5.5 en el CHANGELOG, el README, ALTERNATIVAS y este documento; su commit `9eedb86` conserva el mensaje con 0.6.0. Versión 0.5.6 en la cabecera y en `WP_CONNECT_MCP_VERSION`.
+- `php -l` sin errores. Simulación: 53 de 53 y 9 de 9 en la página (casilla desmarcada por defecto, sin envíos con direcciones y sin activar, activar sin direcciones da error, desactivar conserva las direcciones).
+
+### 11/12/2026 (0.5.5)
 
 - Analizados los requisitos de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído). Pendientes sin código: el 7 (espera a marketing), el 14 (imposible en el plugin), el 32 (reproducir en el sitio), el 34 y el 35 (organización). Nuevos y programables: el 36, el 37 y el 38. Adrián pidió aplicarlos tal como se recomendaron.
-- Código: `Abilities/FindMedia.php`, `Support/MediaUsage.php` y `Support/PublishNotice.php`. También `Grants` (paquete y `has()`), `PostExtras` y `PostInput` (`featured_image`), `Plugin` (registro y descripción del servidor) y `ConnectPage` (formulario del aviso, op `notify`). Versión 0.6.0. `composer dump-autoload` no cambia `vendor/` (PSR-4).
+- Código: `Abilities/FindMedia.php`, `Support/MediaUsage.php` y `Support/PublishNotice.php`. También `Grants` (paquete y `has()`), `PostExtras` y `PostInput` (`featured_image`), `Plugin` (registro y descripción del servidor) y `ConnectPage` (formulario del aviso, op `notify`). Versión 0.5.5. `composer dump-autoload` no cambia `vendor/` (PSR-4).
 - `php -l` sin errores. Simulación fuera de WordPress (en el scratchpad de la sesión, no versionada): 47 de 47 (paquetes, `featured_image`, `find-media`, consultas de uso y aviso) y 6 de 6 (formulario y guardado en la página).
-- Documentación: README (tablas, campos, «Aviso por correo», seguridad y lista de comprobación), CHANGELOG y ALTERNATIVAS. Commit `9eedb86` y zip `wp-connect-mcp-0.6.0.zip` (sustituye al de la 0.5.4). El informe de seguridad (sigue en la 0.4.7) no se toca: se añade la 0.6.0 a su pendiente.
+- Documentación: README (tablas, campos, «Aviso por correo», seguridad y lista de comprobación), CHANGELOG y ALTERNATIVAS. Commit `9eedb86` y zip de entonces (`wp-connect-mcp-0.6.0.zip`, sustituido por el de la 0.5.6). El informe de seguridad (sigue en la 0.4.7) no se toca: se añade la 0.5.5 a su pendiente.
 
 ### 09/12/2026 (0.5.4)
 

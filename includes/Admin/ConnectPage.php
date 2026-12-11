@@ -220,18 +220,19 @@ PROMPT;
 
         if ('notify' === $op) {
             $raw = sanitize_textarea_field(wp_unslash((string) ($_POST['wp_connect_mcp_notify'] ?? '')));
-            if ('' !== trim($raw) && !Grants::hasAny($userId)) {
+            $enabled = !empty($_POST['wp_connect_mcp_notify_enabled']);
+            if ($enabled && !Grants::hasAny($userId)) {
                 return new WP_Error('wp_connect_mcp_no_access', __('Tu usuario no tiene acceso a Claude en este sitio: no se puede activar el aviso.', 'wp-connect-mcp'));
             }
 
-            $saved = PublishNotice::save($userId, $raw);
+            $saved = PublishNotice::save($userId, $raw, $enabled);
             if (is_wp_error($saved)) {
                 return $saved;
             }
 
-            return $saved
+            return $enabled
                 /* translators: %s: direcciones */
-                ? sprintf(__('Aviso guardado. Cuando se publique a su hora una entrada programada tuya, se avisará a: %s.', 'wp-connect-mcp'), implode(', ', $saved))
+                ? sprintf(__('Aviso activado. Cuando se publique a su hora una entrada programada tuya, se avisará a: %s.', 'wp-connect-mcp'), implode(', ', $saved))
                 : __('Aviso desactivado: no se enviará ningún correo.', 'wp-connect-mcp');
         }
 
@@ -386,14 +387,19 @@ PROMPT;
     private static function renderPublishNotice(WP_User $user): void
     {
         echo '<h2>' . esc_html__('Aviso por correo al publicarse una entrada programada', 'wp-connect-mcp') . '</h2>';
-        echo '<p>' . esc_html__('Cuando una entrada programada de este usuario se publique a su hora, el sitio enviará un correo con el título, la dirección, la fecha y si lleva imagen destacada. Al programarla no se envía nada. Claude no puede cambiar estas direcciones.', 'wp-connect-mcp') . '</p>';
+        echo '<p>' . esc_html__('Si lo activas, cuando una entrada programada de este usuario se publique a su hora, el sitio enviará un correo con el título, la dirección, la fecha y si lleva imagen destacada. Al programarla no se envía nada. Está desactivado por defecto. Claude no puede activarlo ni cambiar estas direcciones.', 'wp-connect-mcp') . '</p>';
         echo '<form method="post" style="max-width:60rem">';
         wp_nonce_field(self::MANAGE);
         echo '<input type="hidden" name="wp_connect_mcp_op" value="notify">';
         printf(
+            '<p><label><input type="checkbox" name="wp_connect_mcp_notify_enabled" value="1"%s> %s</label></p>',
+            PublishNotice::enabled((int) $user->ID) ? ' checked' : '',
+            esc_html__('Activar el aviso por correo', 'wp-connect-mcp')
+        );
+        printf(
             '<p><label for="wp-connect-mcp-notify">%s</label><br><input type="text" id="wp-connect-mcp-notify" name="wp_connect_mcp_notify" class="large-text" value="%s" placeholder="%s"></p>',
             /* translators: %d: máximo */
-            esc_html(sprintf(__('Direcciones separadas por comas (como mucho %d). Vacío, sin aviso.', 'wp-connect-mcp'), PublishNotice::MAX_RECIPIENTS)),
+            esc_html(sprintf(__('Direcciones separadas por comas (como mucho %d). Si desactivas el aviso, se guardan pero no se envía nada.', 'wp-connect-mcp'), PublishNotice::MAX_RECIPIENTS)),
             esc_attr(implode(', ', PublishNotice::recipients((int) $user->ID))),
             esc_attr__('marketing@example.com', 'wp-connect-mcp')
         );

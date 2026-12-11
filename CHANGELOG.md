@@ -2,7 +2,12 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
-## 0.6.0 (sin publicar)
+## 0.5.6 (sin publicar)
+
+- **El aviso por correo al publicarse una entrada programada es opcional y viene desactivado.** En *Herramientas → Conectar con Claude* hay una casilla «Activar el aviso por correo», desmarcada por defecto. Sin marcarla no se envía ningún correo, aunque haya direcciones guardadas. Para activarlo hay que escribir al menos una dirección. Al desactivarlo, las direcciones se conservan.
+- Numeración: la versión anterior, con `find-media`, *Medios compartidos* y el aviso, se llamó 0.6.0 en su commit (`9eedb86`) y queda como 0.5.5.
+
+## 0.5.5 (sin publicar)
 
 Puntos 36, 37 y 38 de los requisitos del plugin de posts (reunión del 09/12/2026 y lote del 26/11/2026 en la web de la agencia).
 

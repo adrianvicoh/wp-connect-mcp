@@ -11,13 +11,15 @@ defined('ABSPATH') || exit;
 
 /**
  * Aviso por correo cuando se publica a su hora una entrada programada de un usuario con acceso de Claude
- * (punto 36 de post-create-wwwarcelona). Cada usuario elige las direcciones en «Conectar con Claude».
+ * (punto 36 de post-create-wwwarcelona). Desactivado por defecto: cada usuario lo activa y elige las direcciones
+ * en «Conectar con Claude».
  * No es una herramienta del MCP: el agente no puede cambiar las direcciones ni enviar correos.
  * Sale al pasar la entrada de programada a publicada, lo haga el cron de WordPress o una persona.
  */
 final class PublishNotice
 {
     public const META = 'wp_connect_mcp_publish_notify';
+    public const ENABLED_META = 'wp_connect_mcp_publish_notify_enabled';
     public const MAX_RECIPIENTS = 5;
 
     public static function register(): void
@@ -37,7 +39,7 @@ final class PublishNotice
         }
 
         $authorId = (int) $post->post_author;
-        if (!Grants::hasAny($authorId)) {
+        if (!self::enabled($authorId) || !Grants::hasAny($authorId)) {
             return;
         }
 
@@ -53,6 +55,14 @@ final class PublishNotice
     }
 
     /**
+     * Si el usuario ha activado el aviso. Sin marcar la casilla de la página, no (valor por defecto).
+     */
+    public static function enabled(int $userId): bool
+    {
+        return '1' === (string) get_user_meta($userId, self::ENABLED_META, true);
+    }
+
+    /**
      * @return list<string>
      */
     public static function recipients(int $userId): array
@@ -63,12 +73,12 @@ final class PublishNotice
     }
 
     /**
-     * Guarda las direcciones escritas en la página (separadas por comas, espacios o saltos de línea).
-     * Vacío quita el aviso.
+     * Guarda si el aviso está activo y las direcciones escritas en la página (separadas por comas, espacios
+     * o saltos de línea). Desactivado, las direcciones se conservan pero no se envía nada.
      *
      * @return list<string>|WP_Error
      */
-    public static function save(int $userId, string $raw)
+    public static function save(int $userId, string $raw, bool $enabled)
     {
         $parts = preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $emails = [];
@@ -94,13 +104,26 @@ final class PublishNotice
             );
         }
 
+        if ($enabled && !$emails) {
+            return new WP_Error(
+                'wp_connect_mcp_no_emails',
+                __('Para activar el aviso, escribe al menos una dirección.', 'wp-connect-mcp')
+            );
+        }
+
         if ($emails) {
             update_user_meta($userId, self::META, $emails);
         } else {
             delete_user_meta($userId, self::META);
         }
 
-        AuditLog::add($userId, 'publish-notice-settings', $userId, $emails ? sprintf('%d dirección(es)', count($emails)) : 'desactivado');
+        if ($enabled) {
+            update_user_meta($userId, self::ENABLED_META, '1');
+        } else {
+            delete_user_meta($userId, self::ENABLED_META);
+        }
+
+        AuditLog::add($userId, 'publish-notice-settings', $userId, $enabled ? sprintf('activado, %d dirección(es)', count($emails)) : 'desactivado');
 
         return $emails;
     }
