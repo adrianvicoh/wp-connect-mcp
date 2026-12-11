@@ -4,7 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.5.6 (11/12/2026, en `main` sin tag ni push, sin subir a ningún sitio): el aviso por correo pasa a ser opcional y viene desactivado**, a petición de Adrián. Hay una casilla «Activar el aviso por correo», desmarcada por defecto, en `ConnectPage`. `PublishNotice` guarda `wp_connect_mcp_publish_notify_enabled` y no envía nada sin ella. Para activarlo hace falta al menos una dirección, y al desactivarlo se conservan. Simulación: 53 de 53 y 9 de 9 en la página. También a petición de Adrián, la versión anterior pasa de 0.6.0 a 0.5.5.
+- **Versión 0.5.6 (11/12/2026, commit `8965994` en `main` sin tag ni push y zip `wp-connect-mcp-0.5.6.zip`, sin subir a ningún sitio): el aviso por correo pasa a ser opcional y viene desactivado**, a petición de Adrián. Hay una casilla «Activar el aviso por correo», desmarcada por defecto, en `ConnectPage`. `PublishNotice` guarda `wp_connect_mcp_publish_notify_enabled` y no envía nada sin ella. Para activarlo hace falta al menos una dirección, y al desactivarlo se conservan. Simulación: 53 de 53 y 9 de 9 en la página. También a petición de Adrián, la versión anterior pasa de 0.6.0 a 0.5.5.
 - **Versión 0.5.5 (11/12/2026, commit `9eedb86` en `main` sin tag ni push; el mensaje del commit dice 0.6.0, el número que tuvo hasta renumerarla; sin zip propio, va en el de la 0.5.6; sin subir a ningún sitio): puntos 36, 37 y 38 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián («Aplicar todo» tras el análisis).** Veintiuna herramientas y ocho paquetes:
   - `find-media` (puntos 37 y 38, en *Escribir* y en *Medios compartidos*): busca imágenes por nombre de archivo, sin cambiar nada. Con `check_usage` dice si cada imagen propia se usa (`in_use`, `used_in`). Uso calculado en `Support/MediaUsage.php`;
   - paquete nuevo *Medios compartidos* (punto 37): `find-media` con las imágenes de todos y `featured_image` con una imagen de otro usuario, con `upload_files`. `update-media` sigue solo con las propias;
@@ -380,7 +380,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 ### 11/12/2026 (0.5.6)
 
 - A petición de Adrián, el aviso por correo es activable y viene desactivado: casilla en `ConnectPage::renderPublishNotice()`, `PublishNotice::enabled()` y `save()` con el estado. La versión anterior (0.6.0) se renumera como 0.5.5 en el CHANGELOG, el README, ALTERNATIVAS y este documento; su commit `9eedb86` conserva el mensaje con 0.6.0. Versión 0.5.6 en la cabecera y en `WP_CONNECT_MCP_VERSION`.
-- `php -l` sin errores. Simulación: 53 de 53 y 9 de 9 en la página (casilla desmarcada por defecto, sin envíos con direcciones y sin activar, activar sin direcciones da error, desactivar conserva las direcciones).
+- `php -l` sin errores. Simulación: 53 de 53 y 9 de 9 en la página (casilla desmarcada por defecto, sin envíos con direcciones y sin activar, activar sin direcciones da error, desactivar conserva las direcciones). Commit `8965994` y zip `wp-connect-mcp-0.5.6.zip` (sustituye al de la 0.6.0).
 
 ### 11/12/2026 (0.5.5)
 
