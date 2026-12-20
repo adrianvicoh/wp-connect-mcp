@@ -150,7 +150,7 @@ final class PublishNotice
             'Usuario: ' . ($author ? $author->user_login : (string) $authorId),
             '',
             sprintf(
-                'Aviso de WP Connect MCP en %s. Para cambiar o quitar las direcciones, entra con ese usuario en Herramientas → Conectar con Claude.',
+                'Aviso de WP Connect MCP en %s. Para cambiar o quitar las direcciones, entra con ese usuario en WP Connect → Conectar con Claude.',
                 home_url()
             ),
         ]);

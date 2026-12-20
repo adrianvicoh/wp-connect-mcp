@@ -35,7 +35,7 @@ final class PrepareUpload
     {
         wp_register_ability(self::NAME, Guard::protect(self::NAME, [
             'label' => 'Preparar subida de imagen',
-            'description' => 'Prepara la subida de una imagen sin pasar el archivo por el contexto del agente: devuelve un enlace de un solo uso (caduca a los 15 minutos) para enviar el archivo con curl. Ejecutar el comando de «curl» desde la carpeta de la imagen (o cambiar la ruta tras @); responde con el mismo JSON que upload-media (id, url, file_hash = MD5 del archivo recibido). Mismas reglas que upload-media: JPEG, PNG, WebP o GIF, máximo 2 MB por defecto. Un enlace por imagen; si la subida falla, pedir otro.',
+            'description' => 'Prepara la subida de una imagen sin pasar el archivo por el contexto del agente: devuelve un enlace de un solo uso (caduca a los 15 minutos) para enviar el archivo con curl. Ejecutar el comando de «curl» (en PowerShell, el de «curl_powershell», con curl.exe) desde la carpeta de la imagen (o cambiar la ruta tras @); responde con el mismo JSON que upload-media (id, url, file_hash = MD5 del archivo recibido). Mismas reglas que upload-media: JPEG, PNG, WebP o GIF, máximo 2 MB por defecto. Un enlace por imagen; si la subida falla, pedir otro.',
             'category' => Plugin::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
@@ -58,8 +58,9 @@ final class PrepareUpload
                     'max_bytes' => ['type' => 'integer'],
                     'expires_at' => ['type' => 'string'],
                     'curl' => ['type' => 'string'],
+                    'curl_powershell' => ['type' => 'string'],
                 ],
-                'required' => ['upload_url', 'method', 'headers', 'filename', 'max_bytes', 'expires_at', 'curl'],
+                'required' => ['upload_url', 'method', 'headers', 'filename', 'max_bytes', 'expires_at', 'curl', 'curl_powershell'],
             ],
             'execute_callback' => [self::class, 'execute'],
             'permission_callback' => [UploadMedia::class, 'permission'],
@@ -100,6 +101,7 @@ final class PrepareUpload
             'max_bytes' => UploadMedia::maxBytes(),
             'expires_at' => gmdate('c', $link['expires']),
             'curl' => UploadLink::curl($link['token'], $filename, $url, 'application/octet-stream'),
+            'curl_powershell' => UploadLink::curlPowerShell($link['token'], $filename, $url, 'application/octet-stream'),
         ];
     }
 

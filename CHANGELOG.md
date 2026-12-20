@@ -2,6 +2,15 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.7 (sin publicar)
+
+Puntos 39 y 40 de los requisitos del plugin de posts (su 0.8.0, 18/12/2026: sin Python ni Node, también en Windows sin Git Bash) y un menú propio, a petición de Adrián.
+
+- **Menú propio «WP Connect» en el escritorio**, con «Conectar con Claude» (cualquier usuario con `edit_posts`) y «Acceso de Claude» (solo administradores, `promote_users`). Antes estaban en *Herramientas* y en *Usuarios*. Los enlaces antiguos llevan a las páginas nuevas, y los mensajes del plugin dicen *WP Connect → …*.
+- **Texto de conexión también para PowerShell** (punto 39): además del bloque de Bash, trae uno de PowerShell para Windows sin Git Bash (Windows PowerShell 5.1 o PowerShell 7, con `curl.exe`). Hace lo mismo: responde `OK`, `YA_EXISTE` o `ERROR`, pasa la credencial a `curl.exe` por la entrada estándar y no la muestra ni la guarda en archivos. El texto pide ejecutar solo uno de los dos.
+- **`prepare-upload` y `prepare-content` dan también `curl_powershell`** (punto 40): el mismo comando con `curl.exe`, porque en Windows PowerShell 5.1 `curl` a secas es `Invoke-WebRequest`. La URL y las cabeceras ya venían por separado (`upload_url`, `headers`).
+- No cambian los permisos, los paquetes, las rutas REST ni lo que acepta el MCP.
+
 ## 0.5.6 (sin publicar)
 
 - **El aviso por correo al publicarse una entrada programada es opcional y viene desactivado.** En *Herramientas → Conectar con Claude* hay una casilla «Activar el aviso por correo», desmarcada por defecto. Sin marcarla no se envía ningún correo, aunque haya direcciones guardadas. Para activarlo hay que escribir al menos una dirección. Al desactivarlo, las direcciones se conservan.

@@ -142,7 +142,7 @@ final class Connections
         if (self::isExpired($userId, $uuid)) {
             $error->add(
                 'wp_connect_mcp_connection_expired',
-                'Esta conexión con Claude ha caducado. Renuévala o crea otra en Herramientas → Conectar con Claude.'
+                'Esta conexión con Claude ha caducado. Renuévala o crea otra en WP Connect → Conectar con Claude.'
             );
         }
     }

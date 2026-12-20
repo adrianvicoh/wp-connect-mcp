@@ -74,7 +74,7 @@ final class ConnectCode
         if (null === $data) {
             return new WP_Error(
                 'wp_connect_mcp_connect_code_invalid',
-                'El código de conexión no es válido, ya se ha usado o ha caducado (dura 10 minutos). Crea otra conexión en Herramientas → Conectar con Claude.',
+                'El código de conexión no es válido, ya se ha usado o ha caducado (dura 10 minutos). Crea otra conexión en WP Connect → Conectar con Claude.',
                 ['status' => 401]
             );
         }
@@ -83,7 +83,7 @@ final class ConnectCode
         $user = get_userdata($userId);
         if (!$user instanceof WP_User || !Grants::hasAny($userId) || !user_can($user, 'edit_posts')) {
             AuditLog::add($userId, 'connect', '', 'denied: sin acceso al canjear el código');
-            return new WP_Error('wp_connect_mcp_no_access', 'Este usuario ya no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en Usuarios → Acceso de Claude.', ['status' => 403]);
+            return new WP_Error('wp_connect_mcp_no_access', 'Este usuario ya no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en WP Connect → Acceso de Claude.', ['status' => 403]);
         }
 
         if (!wp_is_application_passwords_available_for_user($user)) {

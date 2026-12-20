@@ -9,7 +9,7 @@ use WpConnectMcp\Security\Grants;
 defined('ABSPATH') || exit;
 
 /**
- * Usuarios → Acceso de Claude: un administrador otorga o quita paquetes de herramientas a cada usuario
+ * WP Connect → Acceso de Claude: un administrador otorga o quita paquetes de herramientas a cada usuario
  * y ve el registro de uso. Quitar todos los paquetes revoca las conexiones del usuario.
  */
 final class GrantsPage
@@ -28,7 +28,8 @@ final class GrantsPage
 
     public static function addMenu(): void
     {
-        add_users_page(
+        add_submenu_page(
+            ConnectPage::SLUG,
             'Acceso de Claude',
             'Acceso de Claude',
             self::CAPABILITY,
@@ -39,7 +40,7 @@ final class GrantsPage
 
     public static function url(): string
     {
-        return admin_url('users.php?page=' . self::SLUG);
+        return admin_url('admin.php?page=' . self::SLUG);
     }
 
     public static function render(): void

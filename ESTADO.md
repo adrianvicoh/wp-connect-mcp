@@ -4,6 +4,12 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
+- **Versión 0.5.7 (20/12/2026, sin commit ni zip, sin subir a ningún sitio): puntos 39 y 40 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (añadidos en su 0.8.0, 18/12/2026; solo leído) y menú propio, a petición de Adrián («Haz todo» tras el análisis):**
+  - menú **WP Connect** en el escritorio, con «Conectar con Claude» (`edit_posts`) y «Acceso de Claude» (`promote_users`). Los enlaces antiguos de *Herramientas* y *Usuarios* redirigen a los nuevos (`ConnectPage::redirectOldUrls()`), y los mensajes dicen *WP Connect → …*;
+  - el texto de conexión trae dos bloques, Bash y PowerShell (punto 39). El de PowerShell sigue el `scripts/conectar.ps1` de post-create y es compatible con Windows PowerShell 5.1: `curl.exe`, el JSON en un archivo temporal y la credencial por la entrada estándar;
+  - `curl_powershell` en `prepare-upload` y `prepare-content` (punto 40).
+
+  **Probado fuera de WordPress:** simulación del menú, las redirecciones, el texto y los comandos (20 de 20), y los dos bloques contra un servidor local con un `claude` simulado (9 casos y 3 comprobaciones): Bash, 12 de 12; PowerShell 7.4.6 (descargado en el scratchpad, sin instalar), 12 de 12 con `$PSNativeCommandArgumentPassing = 'Legacy'` (como 5.1) y 12 de 12 con el modo normal. Sin probar en un Windows real ni en el sitio.
 - **Versión 0.5.6 (11/12/2026, commit `8965994` en `main` sin tag ni push y zip `wp-connect-mcp-0.5.6.zip`, sin subir a ningún sitio): el aviso por correo pasa a ser opcional y viene desactivado**, a petición de Adrián. Hay una casilla «Activar el aviso por correo», desmarcada por defecto, en `ConnectPage`. `PublishNotice` guarda `wp_connect_mcp_publish_notify_enabled` y no envía nada sin ella. Para activarlo hace falta al menos una dirección, y al desactivarlo se conservan. Simulación: 53 de 53 y 9 de 9 en la página. También a petición de Adrián, la versión anterior pasa de 0.6.0 a 0.5.5.
 - **Versión 0.5.5 (11/12/2026, commit `9eedb86` en `main` sin tag ni push; el mensaje del commit dice 0.6.0, el número que tuvo hasta renumerarla; sin zip propio, va en el de la 0.5.6; sin subir a ningún sitio): puntos 36, 37 y 38 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (solo leído), a petición de Adrián («Aplicar todo» tras el análisis).** Veintiuna herramientas y ocho paquetes:
   - `find-media` (puntos 37 y 38, en *Escribir* y en *Medios compartidos*): busca imágenes por nombre de archivo, sin cambiar nada. Con `check_usage` dice si cada imagen propia se usa (`in_use`, `used_in`). Uso calculado en `Support/MediaUsage.php`;
@@ -90,6 +96,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 ### Subir y probar en el sitio de pruebas
 
+- [ ] **0.5.7** (sin cambios en `vendor/`): el bloque de PowerShell ya pasa los 9 casos con `pwsh` en Linux (Legacy y normal); falta, si se puede, en un Windows real sin Git Bash. En el sitio: el menú *WP Connect* con un Autor (solo «Conectar con Claude») y con un administrador (también «Acceso de Claude»), y que los enlaces antiguos redirigen. Comprobar que `curl_powershell` sube igual que `curl`.
 - [ ] **0.5.6** (zip `wp-connect-mcp-0.5.6.zip`, incluye la 0.5.5 y la 0.5.4; sin cambios en `vendor/`). Con un Autor y la lista de comprobación del README:
   - `find-media` con y sin *Medios compartidos*;
   - `featured_image` con una imagen subida a mano por otro usuario (rechazada sin el paquete);
@@ -135,6 +142,10 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 ### Otros equipos
 
+- [ ] **`post-create-wwwarcelona`** (revisada su 0.8.1 el 20/12/2026; este repositorio no lo modifica), avisar a quien lo mantiene:
+  - los puntos 36, 37 y 38 de su tabla de estado están hechos (0.5.5 y 0.5.6), y los puntos 39 y 40, en la 0.5.7;
+  - **el texto de conexión cambia** en la 0.5.7: intro nueva, dos bloques y el mensaje 403 dice *WP Connect → Acceso de Claude*. Hay que actualizar su guardia (`scripts/guardia.sh` y `.ps1`), sus datos de prueba (`tests/datos/conexion-050*.txt`) y las rutas del menú en sus guías (*WP Connect → Conectar con Claude*);
+  - con la 0.5.7, `conectar.ps1` ya no hace falta si el sitio la tiene.
 - [ ] **`post-create-wwwarcelona`** (revisado su plugin 0.7.6 el 27/11/2026; este repositorio no lo modifica), avisar a quien lo mantiene:
   - 0.5.1: `get-current-user` da `connection.days_left` (que `conexion-posts`, `estado-posts` y `subida-posts` avisen unos días antes de caducar) y `site` (zona horaria, versión de WordPress, Yoast, Elementor y WPML sin leer `/wp-json/`; la lectura pública queda como alternativa);
   - programar: el MCP acepta `scheduled_date` sin desfase y usa la zona horaria del sitio, con su cambio de hora. Mandar la fecha sin desfase evita calcularlo a mano por fecha (`subida-posts`, paso 4);
@@ -233,6 +244,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 | Fecha | Prueba | Resultado |
 |---|---|---|
+| 20/12/2026 | 0.5.7 fuera de WordPress (sin sitio ni usuario real): los dos bloques del texto de conexión contra `php -S` que imita `/connect` y el MCP, con un `claude` simulado; el de PowerShell con `pwsh` 7.4.6 en Linux, con `$PSNativeCommandArgumentPassing = 'Legacy'` y sin él | ✅ Bash 12 de 12; PowerShell 12 de 12 en los dos modos: correcto, código gastado, sin acceso, sin plugin, sin red, conexión existente (sin gastar el código), sustituir, `mcp add` que falla y MCP que rechaza; cabecera correcta en `mcp add` y la credencial nunca en la salida. Falta un Windows real y el sitio |
 | 01/12/2026 | 0.5.3 en el sitio del cliente del choque (WP 7.1.5, WPML, Yoast, Elementor y Elementor Pro activos), instalada por Adrián: `get-current-user` de WP Connect (administrador con los siete paquetes, el mismo usuario que usa Novamira con su contraseña creada a mano) y, con WP Connect activo, Novamira por su endpoint: `initialize`, dos lecturas con `execute-php` y una edición (« prueba» al final del título del borrador 8536, propio del usuario de la conexión, a petición de Adrián) | ✅ `version: 0.5.3`, `password_scope: mcp`. Novamira: 200 en las cuatro peticiones, título cambiado, sin error 500. Salen los avisos de WPML `gzuncompress(): data error`, ya conocidos y ajenos al plugin. Antes, Novamira daba 404 hasta que Adrián activó sus AI Abilities. Después, a petición de Adrián: Novamira quitó « prueba» y WP Connect hizo la misma edición con `update-post` (añadir y quitar « prueba»): las tres bien, la 8536 sigue en borrador con su título original y el mismo `content_hash` (`cb1702fe…`) |
 | 01/12/2026 | Corrección del choque, en el mismo WordPress local con el filtro de capacidades simulado: Novamira `tools/list` con el administrador con paquetes y contraseña manual; `wp/v2/users/me` con esa contraseña; Autor con paquetes y contraseña manual; WP Connect `tools/list` con la contraseña del plugin; esa contraseña en `wp/v2/users/me`; contraseña manual en el MCP de WP Connect; y, con un filtro `wp_connect_mcp_api_exempt` que también pide el usuario actual (candado de reentrada), Novamira, el Autor y WP Connect otra vez. `php -l` del fichero | ✅ 200 (4 herramientas); 200; 401 `wp_connect_mcp_api_blocked`; 200 (20 herramientas); 403 `wp_connect_mcp_password_scope`; 403 sin sesión; con el filtro: 200, 401 y 200. Ningún fatal. Sin probar en el sitio de pruebas |
 | 01/12/2026 | Choque con Novamira reproducido en un WordPress local (Studio, sin peticiones a ningún servidor; WP 7.1.5, PHP 8.3, 512 MB) con la 0.5.2 y Novamira 2.0.0, administrador con los siete paquetes y contraseña creada a mano: `initialize` y `tools/list` contra `/wp-json/mcp/novamira`, primero solo con los dos plugins y después con un mu-plugin que imita un filtro `user_has_cap` que llama a `get_current_user_id()` | Solo los dos plugins: 200. Con el filtro: **500, «Allowed memory size of 536870912 bytes exhausted… functions.php on line 655»** (el mismo fatal que en el cliente). Traza: `blockOtherPasswords → isExempt → user_can → user_has_cap → get_current_user_id → wp_validate_application_password → blockOtherPasswords…`. Con WP Connect desactivado o con el administrador sin paquetes: 200 |
@@ -307,6 +319,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 | Fecha | Decisión | Motivo |
 |---|---|---|
+| 20/12/2026 | 0.5.7, a petición de Adrián: menú propio *WP Connect* con las dos páginas; los puntos 39 y 40 de post-create (bloque PowerShell en el texto de conexión y `curl_powershell`) | Encontrar el plugin más fácilmente que en *Herramientas* y *Usuarios*. Conectar y subir archivos desde Windows sin Git Bash sin instalar nada: el plugin de posts ya no usa Python ni Node. El bloque de PowerShell copia el `conectar.ps1` de post-create, que ya resolvía las comillas de Windows PowerShell 5.1 |
 | 11/12/2026 | 0.5.6: el aviso por correo, con casilla por usuario y desactivado por defecto; las direcciones se conservan al desactivarlo. La versión 0.6.0 se renumera como 0.5.5. A petición de Adrián | Que no se envíe ningún correo sin que alguien lo active expresamente |
 | 11/12/2026 | 0.5.5, puntos 36 a 38, a petición de Adrián: `find-media` en *Escribir* (solo las propias) y en el paquete nuevo *Medios compartidos* (también las de otros y `featured_image` ajena); sin editar imágenes ajenas con `update-media`; sin `trash-media`, sino `check_usage` en `find-media`; el aviso de publicación, ajustado en la página y no como herramienta | Usar imágenes subidas a mano sin dar más permisos de los que da la biblioteca de *Medios* del escritorio. El `alt` de una imagen ajena saldría en todas las páginas que la usan. Sin `MEDIA_TRASH`, enviar un medio a la papelera lo borra definitivamente. Que el agente no pueda cambiar a quién se envían correos |
 | 09/12/2026 | 0.5.4: subir los límites por hora en lugar de quitarlos (`create-post` y `create-translation` 200; `prepare-content`, `prepare-upload` y `update-media` 400), a petición de Adrián («quitar o subir») | Un lote de unos 50 posts con dos idiomas cabe en una hora y se mantiene el freno ante un bucle del agente. Quitar la entrada de `RATE_LIMITS` impediría limitarla luego por filtro; para quitarlo en un sitio concreto basta el filtro con 0 |
@@ -376,6 +389,13 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 | 26/10/2026 | Las entradas publicadas se pueden editar, pero no cambiar su estado ni su fecha | Decisión provisional, pendiente de revisar |
 
 ## Historial
+
+### 20/12/2026 (0.5.7)
+
+- Revisado `../post-create-wwwarcelona` (0.8.0 y 0.8.1; solo leído): puntos nuevos 39 y 40; su tabla aún da por pendientes los puntos 36 a 38. Hechos los dos y el menú propio, a petición de Adrián.
+- `ConnectPage::addMenu()` con `add_menu_page()` y `GrantsPage` como submenú; `redirectOldUrls()` en `admin_init`; `ConnectPage::url()` nuevo; rutas *WP Connect → …* en los mensajes, el README, ALTERNATIVAS y AGENTS. El informe de seguridad no se toca (sigue en la 0.4.7, igual que el artifact).
+- Texto de conexión con los bloques de Bash y PowerShell; `UploadLink::curlPowerShell()` y `curl_powershell` en las dos abilities; versión 0.5.7.
+- `php -l` sin errores. Simulación (`gen.php` en el scratchpad): 20 de 20. Bloque de Bash contra `php -S` y un `claude` simulado: 12 de 12, sin la credencial en la salida. Después, con permiso de Adrián, PowerShell 7.4.6 descargado en el scratchpad: el bloque de PowerShell, 12 de 12 con Legacy y 12 de 12 sin él.
 
 ### 11/12/2026 (0.5.6)
 

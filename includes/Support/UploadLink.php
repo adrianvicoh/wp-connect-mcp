@@ -80,18 +80,29 @@ final class UploadLink
 
     /**
      * Comando curl para enviar el archivo. Valores sin comillas simples: el token es alfanumérico, el nombre lo
-     * sanea sanitize_file_name() y la URL sale de rest_url().
+     * sanea sanitize_file_name() (o se quitan las comillas) y la URL sale de rest_url(). Entre comillas simples
+     * vale igual en bash que en PowerShell; en PowerShell el programa es curl.exe (curl a secas es
+     * Invoke-WebRequest en Windows PowerShell 5.1), ver curlPowerShell().
      */
-    public static function curl(string $token, string $file, string $url, string $contentType): string
+    public static function curl(string $token, string $file, string $url, string $contentType, string $program = 'curl'): string
     {
         return sprintf(
-            "curl -sS -H '%s: %s' -H 'Content-Type: %s' --data-binary '@%s' '%s'",
+            "%s -sS -H '%s: %s' -H 'Content-Type: %s' --data-binary '@%s' '%s'",
+            $program,
             self::HEADER,
             $token,
             $contentType,
             str_replace("'", '', $file),
             str_replace("'", '%27', $url)
         );
+    }
+
+    /**
+     * El mismo comando para PowerShell (Windows sin Git Bash), desde la 0.5.7.
+     */
+    public static function curlPowerShell(string $token, string $file, string $url, string $contentType): string
+    {
+        return self::curl($token, $file, $url, $contentType, 'curl.exe');
     }
 
     private static function key(string $prefix, string $token): string

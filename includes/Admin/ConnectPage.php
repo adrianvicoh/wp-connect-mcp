@@ -12,7 +12,7 @@ use WpConnectMcp\Support\PublishNotice;
 defined('ABSPATH') || exit;
 
 /**
- * Herramientas → Conectar con Claude: da un texto para pegar en Claude Code con un código de un solo uso
+ * WP Connect → Conectar con Claude: da un texto para pegar en Claude Code con un código de un solo uso
  * (ConnectCode). Claude ejecuta el comando del texto, que cambia el código por la credencial y la guarda con
  * `claude mcp add` sin mostrarla. La página no muestra nunca la contraseña de aplicación.
  * También lista las conexiones del usuario, con su caducidad, y permite renovarlas o revocarlas, y guarda
@@ -34,12 +34,20 @@ final class ConnectPage
     /**
      * Texto para pegar en Claude Code. Lleva el código de un solo uso, nunca la contraseña.
      * __SITE__, __MCP__, __NAME__, __USER__, __CONNECT__, __HEADER__, __CODE__ y __UNTIL__ se sustituyen al
-     * crear la conexión, con valores que no interpreta bash entre comillas dobles (createConnection()).
+     * crear la conexión, con valores que no interpreta bash entre comillas dobles ni PowerShell entre comillas
+     * simples (createConnection()). Desde la 0.5.7 trae dos versiones del mismo comando: Bash y PowerShell
+     * (Windows sin Git Bash; vale para Windows PowerShell 5.1, por eso el JSON va en un archivo temporal y no
+     * como argumento). Las dos responden con una sola línea OK, YA_EXISTE o ERROR y nunca muestran la credencial.
      */
     private const CLAUDE_PROMPT = <<<'PROMPT'
-Conecta este Claude Code con mi WordPress (__SITE__) mediante WP Connect MCP, con el usuario __USER__. Este texto me lo ha dado la página «Herramientas → Conectar con Claude» del sitio. Lleva un código de un solo uso (vale hasta las __UNTIL__), no la contraseña.
+Conecta este Claude Code con mi WordPress (__SITE__) mediante WP Connect MCP, con el usuario __USER__. Este texto me lo ha dado la página «WP Connect → Conectar con Claude» del sitio. Lleva un código de un solo uso (vale hasta las __UNTIL__), no la contraseña.
 
-Ejecuta este comando tal cual con la herramienta Bash, sin cambiar nada más que REPLACE, y explícame el resultado en lenguaje llano:
+Ejecuta tal cual uno de estos dos comandos, sin cambiar nada más que REPLACE, y explícame el resultado en lenguaje llano:
+- si tienes la herramienta Bash (Mac, Linux o Windows con Git Bash), el de «Con Bash»;
+- si solo tienes PowerShell (Windows sin Git Bash), el de «Con PowerShell».
+Solo uno de los dos: el código vale una sola vez.
+
+Con Bash:
 
 bash <<'EOF'
 REPLACE="no"
@@ -60,7 +68,7 @@ case "$STATUS" in
   200) ;;
   000) fallo "No se puede conectar con el sitio. Revisa la conexión a internet." ;;
   401) fallo "El código ya se ha usado o ha caducado (dura 10 minutos). Crea otra conexión en la página." ;;
-  403) fallo "Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en Usuarios → Acceso de Claude." ;;
+  403) fallo "Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en WP Connect → Acceso de Claude." ;;
   404) fallo "El sitio no tiene activa esta versión de WP Connect MCP. Pide a soporte técnico que la actualice." ;;
   *) fallo "El sitio ha respondido con un error ($STATUS). Pide ayuda a soporte técnico y diles este número." ;;
 esac
@@ -77,7 +85,57 @@ claude mcp add --transport http --scope user "$NAME" "$MCP" --header "Authorizat
 echo "OK: conexión $NAME guardada en Claude Code con el usuario $WP_USER."
 EOF
 
-- Si responde YA_EXISTE, pregúntame si sustituyo la conexión que ya hay. Si digo que sí, ejecuta el mismo comando con REPLACE="si"; si digo que no, no hagas nada más.
+Con PowerShell:
+
+& {
+$REPLACE = 'no'
+$CODE = '__CODE__'
+$CONNECT = '__CONNECT__'
+$MCP = '__MCP__'
+$NAME = '__NAME__'
+$WP_USER = '__USER__'
+$ErrorActionPreference = 'Continue'
+function fallo([string]$t) { throw ('WPCM|' + $t) }
+try {
+  try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+  $claude = Get-Command claude -CommandType Application, ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $claude) { fallo 'No se encuentra Claude Code (claude) en la terminal.' }
+  $curl = Get-Command curl.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $curl) { fallo 'No se encuentra curl.exe en la terminal.' }
+  & $claude.Source mcp get $NAME *> $null
+  if ($LASTEXITCODE -eq 0 -and $REPLACE -ne 'si') { Write-Output ('YA_EXISTE: ya hay una conexión llamada ' + $NAME + '. No se ha cambiado nada y el código sigue sin usar.'); return }
+  $resp = (& $curl.Source -sS --max-time 20 -X POST -w '\n%{http_code}' $CONNECT -H ('__HEADER__: ' + $CODE) 2>$null | Out-String).Trim()
+  $cut = $resp.LastIndexOf([char]10)
+  if ($cut -ge 0) { $status = $resp.Substring($cut + 1).Trim(); $body = $resp.Substring(0, $cut) } else { $status = $resp; $body = '' }
+  switch ($status) {
+    '200' { }
+    '000' { fallo 'No se puede conectar con el sitio. Revisa la conexión a internet.' }
+    '' { fallo 'No se puede conectar con el sitio. Revisa la conexión a internet.' }
+    '401' { fallo 'El código ya se ha usado o ha caducado (dura 10 minutos). Crea otra conexión en la página.' }
+    '403' { fallo 'Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en WP Connect → Acceso de Claude.' }
+    '404' { fallo 'El sitio no tiene activa esta versión de WP Connect MCP. Pide a soporte técnico que la actualice.' }
+    default { fallo ('El sitio ha respondido con un error (' + $status + '). Pide ayuda a soporte técnico y diles este número.') }
+  }
+  $auth = ''
+  try { $auth = [string](($body | ConvertFrom-Json).authorization) } catch { }
+  if ($auth -notmatch '^Basic [A-Za-z0-9+/=]+$') { fallo 'La respuesta del sitio no es la esperada. Pide ayuda a soporte técnico.' }
+  $tmp = [System.IO.Path]::GetTempFileName()
+  try {
+    [System.IO.File]::WriteAllText($tmp, '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"conectar-claude","version":"1.0"}}}', (New-Object System.Text.UTF8Encoding($false)))
+    $init = (('header = "Authorization: ' + $auth + '"') | & $curl.Source -sS --max-time 20 -K - -w '\n%{http_code}' $MCP -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data-binary ('@' + $tmp) 2>$null | Out-String).Trim()
+  } finally { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
+  if (-not $init.Contains('"WP Connect MCP"')) { fallo ('La conexión se ha creado, pero el MCP no responde (' + $init.Substring($init.LastIndexOf([char]10) + 1).Trim() + '). Revócala en la página y pide ayuda a soporte técnico.') }
+  if ($REPLACE -eq 'si') { & $claude.Source mcp remove $NAME *> $null }
+  & $claude.Source mcp add --transport http --scope user $NAME $MCP --header ('Authorization: ' + $auth) *> $null
+  if ($LASTEXITCODE -ne 0) { fallo 'Claude Code no ha podido guardar la conexión. Revócala en la página y pide ayuda a soporte técnico.' }
+  Write-Output ('OK: conexión ' + $NAME + ' guardada en Claude Code con el usuario ' + $WP_USER + '.')
+} catch {
+  $m = [string]$_.Exception.Message
+  if ($m.StartsWith('WPCM|')) { Write-Output ('ERROR: ' + $m.Substring(5)) } else { Write-Output 'ERROR: El comando ha fallado en PowerShell. Pide ayuda a soporte técnico.' }
+}
+}
+
+- Si responde YA_EXISTE, pregúntame si sustituyo la conexión que ya hay. Si digo que sí, ejecuta el mismo comando con REPLACE en "si"; si digo que no, no hagas nada más.
 - Si responde ERROR, dime el mensaje y para: no lo intentes de otra forma.
 - Si responde OK, dime que abra una sesión nueva de Claude Code (esta no verá la conexión) y que le pregunte con qué usuario está conectado a WordPress: debe decir __USER__.
 
@@ -87,11 +145,26 @@ PROMPT;
     public static function register(): void
     {
         add_action('admin_menu', [self::class, 'addMenu']);
+        add_action('admin_init', [self::class, 'redirectOldUrls']);
     }
 
+    /**
+     * Menú propio «WP Connect» en el escritorio (desde la 0.5.7): esta página es la primera y GrantsPage
+     * se añade debajo. Antes estaban en Herramientas y en Usuarios.
+     */
     public static function addMenu(): void
     {
-        $hook = add_management_page(
+        $hook = add_menu_page(
+            'Conectar con Claude',
+            'WP Connect',
+            self::CAPABILITY,
+            self::SLUG,
+            [self::class, 'render'],
+            'dashicons-admin-links',
+            26
+        );
+        add_submenu_page(
+            self::SLUG,
             'Conectar con Claude',
             'Conectar con Claude',
             self::CAPABILITY,
@@ -101,6 +174,27 @@ PROMPT;
 
         if ($hook) {
             add_action('admin_print_footer_scripts-' . $hook, [self::class, 'printCopyScript']);
+        }
+    }
+
+    public static function url(): string
+    {
+        return admin_url('admin.php?page=' . self::SLUG);
+    }
+
+    /**
+     * Enlaces guardados de antes de la 0.5.7 (Herramientas y Usuarios): llevan a la página nueva.
+     */
+    public static function redirectOldUrls(): void
+    {
+        global $pagenow;
+
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash((string) $_GET['page'])) : '';
+        $old = ['tools.php' => self::SLUG, 'users.php' => GrantsPage::SLUG];
+
+        if ('GET' === ($_SERVER['REQUEST_METHOD'] ?? '') && isset($old[$pagenow]) && $old[$pagenow] === $page) {
+            wp_safe_redirect(admin_url('admin.php?page=' . $page));
+            exit;
         }
     }
 
@@ -173,7 +267,8 @@ PROMPT;
             return new WP_Error('wp_connect_mcp_no_access', __('Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé.', 'wp-connect-mcp'));
         }
 
-        // Estos valores van dentro del comando entre comillas dobles: solo caracteres que no interprete bash.
+        // Estos valores van dentro de los comandos, entre comillas dobles en bash y simples en PowerShell: solo
+        // caracteres que no interpreten ni uno ni otro (nada de comillas, $, ` ni espacios en las direcciones).
         $site = home_url();
         $endpoint = self::endpoint();
         $connect = ConnectCode::url();
@@ -330,7 +425,7 @@ PROMPT;
         echo '<h2>' . esc_html__('1. Copia este texto', 'wp-connect-mcp') . '</h2>';
         echo '<div class="notice notice-info inline"><p>' . esc_html__('No lleva tu contraseña: lleva un código que deja de valer al usarlo o a los 10 minutos. Aun así, pégalo solo en Claude Code de tu equipo, no en otros chats, correos ni documentos.', 'wp-connect-mcp') . '</p></div>';
         printf(
-            '<textarea id="wp-connect-mcp-claude" class="large-text code" rows="16" readonly onclick="this.select()">%s</textarea>',
+            '<textarea id="wp-connect-mcp-claude" class="large-text code" rows="22" readonly onclick="this.select()">%s</textarea>',
             esc_textarea($result['claude'])
         );
         printf(
@@ -455,7 +550,7 @@ PROMPT;
     private static function renderNoAccess(): void
     {
         echo '<div class="notice notice-warning"><p>';
-        echo esc_html__('Tu usuario no tiene acceso a Claude en este sitio, así que no puedes crear la conexión ni usar las que ya tengas. Pide a un administrador que te dé acceso en Usuarios → Acceso de Claude.', 'wp-connect-mcp');
+        echo esc_html__('Tu usuario no tiene acceso a Claude en este sitio, así que no puedes crear la conexión ni usar las que ya tengas. Pide a un administrador que te dé acceso en WP Connect → Acceso de Claude.', 'wp-connect-mcp');
         echo '</p></div>';
 
         if (current_user_can('promote_users')) {

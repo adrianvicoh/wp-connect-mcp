@@ -36,7 +36,7 @@ final class PrepareContent
     {
         wp_register_ability(self::NAME, Guard::protect(self::NAME, [
             'label' => 'Preparar envío de contenido',
-            'description' => 'Prepara el envío del contenido de una entrada (HTML o marcado de bloques) desde un archivo, sin pasarlo por el contexto del agente: devuelve un enlace de un solo uso (caduca a los 15 minutos) y el comando curl para enviar el archivo tal cual. La respuesta del envío trae content_ref (vale 1 hora, solo para este usuario), content_hash (MD5 del archivo recibido, igual que md5sum) y content_length. Después, create-post, update-post o create-translation con content_ref en lugar de content. Un enlace por archivo.',
+            'description' => 'Prepara el envío del contenido de una entrada (HTML o marcado de bloques) desde un archivo, sin pasarlo por el contexto del agente: devuelve un enlace de un solo uso (caduca a los 15 minutos) y el comando curl para enviar el archivo tal cual (en PowerShell, el de «curl_powershell», con curl.exe). La respuesta del envío trae content_ref (vale 1 hora, solo para este usuario), content_hash (MD5 del archivo recibido, igual que md5sum) y content_length. Después, create-post, update-post o create-translation con content_ref en lugar de content. Un enlace por archivo.',
             'category' => Plugin::CATEGORY,
             'input_schema' => [
                 'type' => 'object',
@@ -55,8 +55,9 @@ final class PrepareContent
                     'max_bytes' => ['type' => 'integer'],
                     'expires_at' => ['type' => 'string'],
                     'curl' => ['type' => 'string'],
+                    'curl_powershell' => ['type' => 'string'],
                 ],
-                'required' => ['upload_url', 'method', 'headers', 'max_bytes', 'expires_at', 'curl'],
+                'required' => ['upload_url', 'method', 'headers', 'max_bytes', 'expires_at', 'curl', 'curl_powershell'],
             ],
             'execute_callback' => [self::class, 'execute'],
             'permission_callback' => [self::class, 'permission'],
@@ -90,6 +91,7 @@ final class PrepareContent
             'max_bytes' => self::maxBytes(),
             'expires_at' => gmdate('c', $link['expires']),
             'curl' => UploadLink::curl($link['token'], '' !== $file ? $file : 'post.html', $url, 'text/html; charset=utf-8'),
+            'curl_powershell' => UploadLink::curlPowerShell($link['token'], '' !== $file ? $file : 'post.html', $url, 'text/html; charset=utf-8'),
         ];
     }
 

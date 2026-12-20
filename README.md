@@ -34,7 +34,7 @@ Cada tool es una ability de WordPress con el mismo nombre y `/` tras el prefijo 
 
 ### Quién puede usar cada herramienta
 
-Para usar una herramienta hacen falta dos cosas: el **paquete** que la contiene, otorgado por un administrador en *Usuarios → Acceso de Claude*, y el **rol** adecuado (tabla de abajo).
+Para usar una herramienta hacen falta dos cosas: el **paquete** que la contiene, otorgado por un administrador en *WP Connect → Acceso de Claude*, y el **rol** adecuado (tabla de abajo).
 
 | Paquete | Herramientas |
 |---|---|
@@ -131,7 +131,7 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
   - `update-media` con `language`: cambia el `alt` o el título de la versión de la imagen en ese idioma. La imagen del `id` debe ser del usuario; la versión, editable por él. **Si aún no hay versión en ese idioma (desde la 0.5.0), la crea** como WPML Media Translation: otro adjunto del mismo usuario que apunta al mismo archivo (no lo copia, para no ocupar más espacio), conectado al grupo de traducción de la original, y responde `created: true`. Si las imágenes no se traducen en el sitio (la imagen no tiene idioma en WPML), error claro, como antes. Sin probar con un WPML real: comprobar en *WPML → Traducción de medios* que la versión aparece conectada y que WPML Media no crea copias de más.
   - **Si WPML tiene «Traducir todo automáticamente»** (`automatic_translation: true`), WPML puede enviar a traducir el original al publicarlo, con créditos, por su cuenta. El plugin no lo provoca ni lo puede impedir: avisar a quien gestione WPML.
 - `upload-media` solo admite JPEG, PNG, WebP y GIF reales, no solo por extensión; máximo 2 MB y 40 megapíxeles por defecto. Rechaza un envío demasiado grande antes de decodificarlo. No admite URLs remotas para evitar SSRF. Los límites se cambian con los filtros `wp_connect_mcp_max_upload_bytes` y `wp_connect_mcp_max_upload_pixels`. Responde `id`, `url`, `filename`, `alt`, `width`, `height` y `file_hash` (MD5 del archivo recibido, para compararlo con `md5sum` del local). **Tamaño recomendado por esta vía: hasta unos 60 KB.** El base64 ocupa un tercio más que el archivo y pasa dos veces por el contexto del agente (al leerlo y al enviarlo): 6 imágenes WebP de 884 KB en total son unos 1,2 MB de base64, unos 180.000 tokens. Para las demás, `prepare-upload`.
-- **`prepare-upload` (subir sin pasar por el contexto, desde la 0.4.10).** Con los datos de la imagen (`filename`, `alt`, `title`, `post_id`), responde `upload_url`, `method` (`POST`), `headers` (el token en `X-WP-Connect-Upload` y `Content-Type: application/octet-stream`), `filename` (el saneado, con el que se guarda), `max_bytes`, `expires_at` y `curl`, el comando listo para ejecutar desde la carpeta de la imagen (si está en otra, cambiar la ruta tras `@`):
+- **`prepare-upload` (subir sin pasar por el contexto, desde la 0.4.10).** Con los datos de la imagen (`filename`, `alt`, `title`, `post_id`), responde `upload_url`, `method` (`POST`), `headers` (el token en `X-WP-Connect-Upload` y `Content-Type: application/octet-stream`), `filename` (el saneado, con el que se guarda), `max_bytes`, `expires_at`, `curl`, el comando listo para ejecutar desde la carpeta de la imagen (si está en otra, cambiar la ruta tras `@`), y `curl_powershell` (desde la 0.5.7), el mismo comando con `curl.exe` para PowerShell:
 
   ```text
   curl -sS -H 'X-WP-Connect-Upload: …' -H 'Content-Type: application/octet-stream' --data-binary '@foto.webp' 'https://example.com/wp-json/wp-connect-mcp/upload'
@@ -142,7 +142,7 @@ Campos de cada herramienta (Claude los ve con su descripción en `tools/list`):
   - **Va ligado al usuario, a su conexión y a los datos pedidos:** el envío no puede cambiar el nombre, el `alt`, el título ni la entrada. Al recibir el archivo se vuelve a comprobar que el usuario conserva el paquete *Escribir* y `upload_files`, que la conexión con la que se pidió el enlace sigue existiendo (revocarla anula sus enlaces) y, con `post_id`, que la entrada sigue siendo suya.
   - **La credencial es el token, no la contraseña:** `curl` no lleva la contraseña de la conexión, que sigue sin valer fuera del MCP (con ella, la ruta de subida da 403). El token se guarda en el sitio solo como huella (SHA-256), en un transitorio.
   - Si el sitio bloquea la API REST a quien no ha iniciado sesión (algunos plugins de seguridad lo hacen), hay que permitir la ruta `/wp-json/wp-connect-mcp/upload`. El límite de tamaño del servidor web (por ejemplo, `client_max_body_size` de nginx) también se aplica.
-- **`prepare-content` (enviar el contenido sin pasarlo por el contexto, desde la 0.5.0).** Igual que `prepare-upload`, pero para el HTML de una entrada. Responde `upload_url`, `method`, `headers` (el token en `X-WP-Connect-Upload` y `Content-Type: text/html; charset=utf-8`), `max_bytes`, `expires_at` y `curl`:
+- **`prepare-content` (enviar el contenido sin pasarlo por el contexto, desde la 0.5.0).** Igual que `prepare-upload`, pero para el HTML de una entrada. Responde `upload_url`, `method`, `headers` (el token en `X-WP-Connect-Upload` y `Content-Type: text/html; charset=utf-8`), `max_bytes`, `expires_at`, `curl` y `curl_powershell` (desde la 0.5.7, con `curl.exe`):
 
   ```text
   curl -sS -H 'X-WP-Connect-Upload: …' -H 'Content-Type: text/html; charset=utf-8' --data-binary '@post.html' 'https://example.com/wp-json/wp-connect-mcp/content'
@@ -164,7 +164,7 @@ Límites:
 - No borra definitivamente ni toca páginas, usuarios, ajustes, plugins o temas. Solo sube imágenes del usuario autenticado y no edita ni borra imágenes de otros. El servidor expone como mucho estas veintiuna tools, no las meta-tools de descubrimiento. Crear categorías, leer páginas y listar plantillas no cambia esto: no se editan páginas, plantillas ni categorías existentes, ni se borra ninguna.
 - **El servidor MCP por defecto del adapter queda desactivado** (`/wp-json/mcp/mcp-adapter-default-server`, con `execute-ability` y acceso con solo `read`). Novamira no lo necesita: lleva su propia copia del adapter y sus propios servidores (`/wp-json/mcp/novamira`). Si otro plugin del sitio lo necesita, se mantiene con `add_filter('wp_connect_mcp_keep_default_server', '__return_true');` en un plugin propio o mu-plugin.
 - **Límite por hora y usuario** en las herramientas que escriben: `create-post` 200, `create-translation` 200, `update-post` 120, `schedule-posts` 120 entradas (cuenta cada entrada del lote, no cada llamada), `upload-media` 60, `prepare-upload` 400 (cuenta cada enlace pedido; cada enlace sube una imagen), `prepare-content` 400, `update-media` 400, `trash-post` 30 y `create-category` 10. Los contadores se reinician a cada hora en punto (UTC), no una hora después del primer uso. Al superarlo, la herramienta responde que se ha alcanzado el máximo. Se cambian con el filtro `wp_connect_mcp_rate_limits`; con 0, esa herramienta queda sin límite. Ejemplo para un mu-plugin: `add_filter('wp_connect_mcp_rate_limits', fn($l) => array_merge($l, ['wp-connect-mcp/create-post' => 0]));`.
-- **Registro de uso:** cada herramienta usada, cada acceso denegado y cada cambio de permisos queda anotado (fecha, usuario, acción, ID y resultado) y se ve en *Usuarios → Acceso de Claude*. Se guardan los últimos 500 movimientos en la base de datos, no en `debug.log`.
+- **Registro de uso:** cada herramienta usada, cada acceso denegado y cada cambio de permisos queda anotado (fecha, usuario, acción, ID y resultado) y se ve en *WP Connect → Acceso de Claude*. Se guardan los últimos 500 movimientos en la base de datos, no en `debug.log`.
 - Cada acción respeta las capacidades del usuario de WordPress (`edit_posts`, `edit_post`, `delete_posts`, `delete_post`, `publish_post`, asignar categorías y etiquetas). Sin `edit_posts` (por ejemplo, un Suscriptor) todas las herramientas responden `Permission denied`, sin revelar si un ID existe.
 - Las sesiones MCP van ligadas al usuario que las abre: no se pueden usar con las credenciales de otro.
 - El contenido se filtra con `wp_kses_post`, también para administradores.
@@ -181,8 +181,8 @@ El paquete `wordpress/mcp-adapter` va incluido en `vendor/` y se carga con el au
 
 1. Copiar la carpeta del plugin a `wp-content/plugins/wp-connect-mcp/`, **con `vendor/` incluido** (no hace falta Composer en el servidor).
 2. Activarlo en *Plugins*. Si WordPress es anterior a 6.9, aparece un aviso y el plugin no hace nada.
-3. Crear el usuario que va a usar Claude (ver «Conexión») y darle acceso en *Usuarios → Acceso de Claude*.
-4. Conectarlo desde *Herramientas → Conectar con Claude*, entrando con ese usuario.
+3. Crear el usuario que va a usar Claude (ver «Conexión») y darle acceso en *WP Connect → Acceso de Claude*.
+4. Conectarlo desde *WP Connect → Conectar con Claude*, entrando con ese usuario.
 
 Para actualizar, basta con subir los ficheros cambiados; no hay que reactivar el plugin. Al pasar a la 0.3.0, quien ya tenía una conexión creada desde la página recibe los tres paquetes de entonces una sola vez (queda en el registro de uso como «(sistema)»), así que sus conexiones siguen funcionando. Las contraseñas creadas a mano en el perfil dejan de valer para el MCP. Al pasar a la 0.4.5, nadie recibe los paquetes nuevos automáticamente, y los usuarios con paquetes dejan de poder usar la API de WordPress con contraseñas creadas a mano o por XML-RPC. Al pasar a la 0.4.6, nadie recibe *Plantillas de Elementor*; quien tiene *Escribir* puede usar además `update-media`. Al pasar a la 0.5.0, las conexiones que ya existen siguen funcionando y caducan a los 30 días de su primer uso tras actualizar; quien tiene *Escribir* recibe `prepare-content`; y la página de conexión deja de mostrar la contraseña y los bloques de la terminal. Al pasar a la 0.5.2, los administradores con paquetes recuperan sus contraseñas de aplicación creadas a mano (Novamira) y XML-RPC.
 
@@ -202,7 +202,7 @@ Ningún rol permite a Claude borrar definitivamente ni tocar entradas de otros u
 
 ### Dar y quitar acceso
 
-Lo hace un administrador (capacidad `promote_users`) en **Usuarios → Acceso de Claude**:
+Lo hace un administrador (capacidad `promote_users`) en **WP Connect → Acceso de Claude**:
 
 - una fila por usuario que puede editar entradas, con una casilla por paquete (*Leer*, *Escribir*, *Papelera*, *Categorías y etiquetas*, *Leer el sitio*, *Plantillas de Elementor*, *Traducciones*, *Medios compartidos*), sus conexiones con el último uso y quién hizo el último cambio y cuándo;
 - nadie tiene acceso por defecto (los paquetes *Categorías y etiquetas* y *Leer el sitio*, de la 0.4.5, y *Plantillas de Elementor*, de la 0.4.6, tampoco se dan a quien ya tenía los otros). Al pasar a la 0.4.6, quien tiene *Escribir* recibe con él `update-media`, y al pasar a la 0.5.5, `find-media` (solo sus imágenes). *Medios compartidos* (0.5.5) tampoco se da a nadie;
@@ -219,7 +219,7 @@ Endpoint: `https://<sitio>/wp-json/wp-connect-mcp/mcp` (es un dato, no un comand
 Para cualquier persona, también si no es informática. No hay que saber ni copiar ninguna contraseña, ni abrir la terminal.
 
 1. Entrar en el WordPress con el usuario que va a usar Claude.
-2. Ir a **Herramientas → Conectar con Claude**, comprobar el usuario y el rol que muestra, marcar la casilla «Sí, crear la conexión para…» y pulsar **Crear conexión**.
+2. Ir a **WP Connect → Conectar con Claude**, comprobar el usuario y el rol que muestra, marcar la casilla «Sí, crear la conexión para…» y pulsar **Crear conexión**.
 3. Pulsar **Copiar** en el texto que aparece y pegarlo en Claude Code (app de escritorio, pestaña Code, o la terminal), en la carpeta donde se trabaja. Claude ejecuta el comando del texto (si pide permiso, aceptarlo) y dice si ha ido bien.
 4. Abrir una sesión nueva de Claude Code (las que ya estaban abiertas no ven el sitio) y preguntarle «¿Con qué usuario estás conectado a WordPress?»: debe decir el usuario de la conexión. En la terminal, `/mcp` también muestra el sitio conectado, con las herramientas de sus paquetes; en la app de escritorio, `/mcp` solo dice cuántas conexiones hay.
 
@@ -228,14 +228,14 @@ Si el usuario no tiene ningún paquete, la página lo dice y no ofrece el botón
 Qué hace la página por dentro (desde la 0.5.0):
 
 - **Código de un solo uso, no la contraseña.** «Crear conexión» no crea todavía la contraseña de aplicación: guarda un código aleatorio (32 caracteres) ligado al usuario, que caduca a los 10 minutos, y lo pone en el texto. En el sitio solo queda su huella (SHA-256), en un transitorio. La página no muestra nunca la contraseña.
-- **El comando del texto** (un bloque `bash <<'EOF' … EOF`, que Claude Code ejecuta con su herramienta de terminal, también en Windows):
-  1. comprueba que existen `claude` y `curl`;
-  2. si ya hay una conexión con ese nombre, se para sin gastar el código (`YA_EXISTE`) y Claude pregunta si se sustituye; con un sí, repite el comando con `REPLACE="si"`;
+- **El comando del texto**, en dos versiones que hacen lo mismo (desde la 0.5.7): un bloque `bash <<'EOF' … EOF` para la herramienta Bash de Claude Code (Mac, Linux y Windows con Git Bash) y un bloque `& { … }` para PowerShell (Windows sin Git Bash; vale para Windows PowerShell 5.1 y PowerShell 7, con `curl.exe`, que traen Windows 10 y 11). El texto pide ejecutar solo uno. Cada uno:
+  1. comprueba que existen `claude` y `curl` (`curl.exe` en PowerShell, porque allí `curl` a secas es `Invoke-WebRequest`);
+  2. si ya hay una conexión con ese nombre, se para sin gastar el código (`YA_EXISTE`) y Claude pregunta si se sustituye; con un sí, repite el comando con `REPLACE` en `si`;
   3. envía el código por POST a `/wp-json/wp-connect-mcp/connect` (cabecera `X-WP-Connect-Code`);
   4. comprueba la credencial recibida con un `initialize` contra el MCP, pasándola a `curl` por la entrada estándar;
   5. la guarda con `claude mcp add --transport http --scope user`, sin imprimirla. Solo muestra `OK: …` o `ERROR: …` en lenguaje llano (código usado o caducado, sin acceso, sin plugin, sin red, Claude Code no puede guardar).
 
-  Sin dependencias aparte de `claude`, `curl` y `sed`: ni `php` ni `jq`. El texto pide a Claude que no muestre la cabecera, no la busque en su configuración y no use otras conexiones para esto.
+  Sin dependencias aparte de `claude`, `curl` y `sed` (en PowerShell, `claude` y `curl.exe`): ni `php` ni `jq`. En PowerShell el JSON del `initialize` va en un archivo temporal, que se borra al terminar, porque Windows PowerShell 5.1 quita las comillas de los argumentos de los programas. El texto pide a Claude que no muestre la cabecera, no la busque en su configuración y no use otras conexiones para esto.
 - **El canje** (`/wp-json/wp-connect-mcp/connect`, solo POST): borra el código antes de seguir (un solo uso, también si dos envíos llegan a la vez), vuelve a comprobar que el usuario existe, tiene algún paquete y `edit_posts` y que las contraseñas de aplicación están disponibles, revoca las conexiones anteriores si se marcó la casilla, crea la contraseña («Claude Code · fecha», con el identificador del plugin, `ConnectPage::APP_ID`) y devuelve la cabecera `Authorization` lista, con `Cache-Control: no-store`. Lo anota en el registro. Código inválido, usado o caducado: 401 `wp_connect_mcp_connect_code_invalid`; sin acceso: 403 `wp_connect_mcp_no_access`.
 - **La contraseña solo vale para el MCP:** en el resto de la API REST (`wp/v2`, `batch`, también `/connect`) y en XML-RPC responde 403. Y el MCP solo acepta contraseñas creadas por el plugin.
 - **Si el texto se filtra después de usarlo** (historial de la conversación, una transcripción), no sirve: el código ya está gastado o caducado, y la credencial no aparece en él.
@@ -247,11 +247,11 @@ Qué hace la página por dentro (desde la 0.5.0):
 - **Usuario de la conexión:** siempre el que ha entrado en WordPress. La página lo muestra destacado (nombre, usuario y rol) antes de pulsar y al crear el texto, porque Claude actuará en su nombre, y pide marcar la casilla «Sí, crear la conexión para *usuario* (*rol*)» (comprobada también en el servidor).
 - **Roles amplios:** si el usuario puede gestionar entradas de otros (`edit_others_posts`), la página lo advierte y recomienda un usuario propio para Claude con rol Autor.
 - **Caracteres raros:** si el nombre de usuario o las direcciones tienen caracteres que el comando no admite (fuera de letras, números, espacio, `_ . @ -` en el usuario), la página no crea el código y pide ayuda a soporte técnico.
-- **Quién la ve:** está en *Herramientas* para cualquier usuario con `edit_posts`.
+- **Dónde está y quién la ve:** desde la 0.5.7, en el menú propio **WP Connect** del escritorio (primera opción, «Conectar con Claude»), para cualquier usuario con `edit_posts`. Debajo, «Acceso de Claude», solo para administradores (`promote_users`). Antes estaban en *Herramientas* y en *Usuarios*; los enlaces antiguos (`tools.php?page=wp-connect-mcp` y `users.php?page=wp-connect-mcp-access`) llevan a las páginas nuevas.
 
 Contrapartida de seguridad: la credencial queda en `~/.claude.json` del equipo, como con cualquier conexión de Claude Code. Es una contraseña de aplicación revocable, que caduca, solo vale para ese usuario y para el MCP, con sus paquetes, y no da acceso al escritorio.
 
-**Desde la 0.5.0 no hay bloques de terminal** (*Mac y Linux*, *Windows (PowerShell)*) ni texto con la contraseña: la página ya no muestra la contraseña, y las creadas a mano en el perfil no entran en el MCP. Una carpeta con un hook que bloquee llamadas a `/wp-json/` debe dejar pasar `/wp-json/wp-connect-mcp/connect`, además del endpoint del MCP.
+**Desde la 0.5.0 no hay bloques de terminal para pegar a mano** (*Mac y Linux*, *Windows (PowerShell)*) ni texto con la contraseña (los dos bloques del texto los ejecuta Claude): la página ya no muestra la contraseña, y las creadas a mano en el perfil no entran en el MCP. Una carpeta con un hook que bloquee llamadas a `/wp-json/` debe dejar pasar `/wp-json/wp-connect-mcp/connect`, además del endpoint del MCP.
 
 #### Detalles para técnicos
 
@@ -277,13 +277,13 @@ Las fechas sin zona horaria se interpretan en la zona del sitio (*Ajustes → Ge
 
 ### Aviso por correo al publicarse una entrada programada
 
-Desde la 0.5.5, en *Herramientas → Conectar con Claude*, «Aviso por correo al publicarse una entrada programada». **Desde la 0.5.6 viene desactivado:** se activa con la casilla «Activar el aviso por correo» y hasta 5 direcciones separadas por comas (al menos una para activarlo). Sin la casilla no se envía nada, aunque haya direcciones guardadas, y al desactivarlo se conservan. Cuando una entrada programada del usuario pasa a publicada (por el cron de WordPress o porque alguien la publica), el sitio envía con `wp_mail` un correo a esas direcciones con el título, la dirección, la fecha y si lleva imagen destacada. Al programar no se envía nada, y no se envía si el usuario ya no tiene paquetes. Cada envío queda en el registro de uso (`publish-notice`). Cada usuario configura solo el suyo; Claude no puede activarlo ni cambiar las direcciones. Depende del cron (en sitios con pocas visitas, la entrada y el correo pueden llegar con unos minutos de retraso) y de que el sitio envíe correo (SMTP). 
+Desde la 0.5.5, en *WP Connect → Conectar con Claude*, «Aviso por correo al publicarse una entrada programada». **Desde la 0.5.6 viene desactivado:** se activa con la casilla «Activar el aviso por correo» y hasta 5 direcciones separadas por comas (al menos una para activarlo). Sin la casilla no se envía nada, aunque haya direcciones guardadas, y al desactivarlo se conservan. Cuando una entrada programada del usuario pasa a publicada (por el cron de WordPress o porque alguien la publica), el sitio envía con `wp_mail` un correo a esas direcciones con el título, la dirección, la fecha y si lleva imagen destacada. Al programar no se envía nada, y no se envía si el usuario ya no tiene paquetes. Cada envío queda en el registro de uso (`publish-notice`). Cada usuario configura solo el suyo; Claude no puede activarlo ni cambiar las direcciones. Depende del cron (en sitios con pocas visitas, la entrada y el correo pueden llegar con unos minutos de retraso) y de que el sitio envíe correo (SMTP).
 
 ### Quitar una conexión
 
 1. En la terminal: `claude mcp list` muestra el nombre (por ejemplo, `wp-connect-mcp-example-com`) y `claude mcp remove "wp-connect-mcp-example-com"` la borra del equipo.
-2. En WordPress: *Herramientas → Conectar con Claude*, botón **Revocar** de la conexión en «Tus conexiones con Claude». Sin este paso, la credencial sigue siendo válida (hasta que caduque) aunque se haya quitado del equipo.
-3. Un administrador puede cortar todas las conexiones de un usuario quitándole todos los paquetes en *Usuarios → Acceso de Claude*.
+2. En WordPress: *WP Connect → Conectar con Claude*, botón **Revocar** de la conexión en «Tus conexiones con Claude». Sin este paso, la credencial sigue siendo válida (hasta que caduque) aunque se haya quitado del equipo.
+3. Un administrador puede cortar todas las conexiones de un usuario quitándole todos los paquetes en *WP Connect → Acceso de Claude*.
 
 ## Seguridad y limitaciones conocidas
 
@@ -316,7 +316,7 @@ El transporte HTTP del adapter funciona con sesión, en tres pasos: abrir sesió
 
 Solo hacen falta `curl` y `php` (para leer el JSON); no hay que instalar `jq` ni nada más.
 
-La credencial tiene que ser la de una conexión creada desde *Herramientas → Conectar con Claude* (las contraseñas creadas a mano en el perfil dan 403 en el MCP) y el usuario necesita algún paquete en *Usuarios → Acceso de Claude*. Como la página ya no muestra la contraseña, se lee la cabecera `Authorization` de la conexión guardada en `~/.claude.json`, dentro de `php -r` y sin mostrarla. Se pasa a `curl` con `-K <(auth)`, por la entrada estándar, para que no aparezca en la lista de procesos (`ps`) ni en los registros de auditoría del equipo.
+La credencial tiene que ser la de una conexión creada desde *WP Connect → Conectar con Claude* (las contraseñas creadas a mano en el perfil dan 403 en el MCP) y el usuario necesita algún paquete en *WP Connect → Acceso de Claude*. Como la página ya no muestra la contraseña, se lee la cabecera `Authorization` de la conexión guardada en `~/.claude.json`, dentro de `php -r` y sin mostrarla. Se pasa a `curl` con `-K <(auth)`, por la entrada estándar, para que no aparezca en la lista de procesos (`ps`) ni en los registros de auditoría del equipo.
 
 El paso 0 comprueba que la contraseña **no** sirve fuera del MCP: debe dar 403 con `wp_connect_mcp_password_scope`. Si da 200, el plugin no está limitando la contraseña.
 
@@ -416,7 +416,7 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 - `create-category`: crea una categoría y, repetida con el mismo nombre o slug, devuelve la misma con `created: false`; sin el paquete, `Permission denied`. `create-post` con una etiqueta que no existe: con el paquete se crea; sin él, error con la lista de las que faltan y no se crea la entrada.
 - *Leer el sitio*: `list-published-posts` incluye entradas publicadas de otros autores; `list-pages`, las páginas publicadas; `get-published` devuelve el esquema sin `content` y, con `include_content: true`, el contenido. Un borrador, una privada o una página con contraseña dan el mismo error que un ID inexistente.
 - Con *Leer* + *Escribir*, `trash-post` da `Permission denied`. Quitar todos los paquetes a un usuario revoca sus conexiones (`claude mcp get` deja de conectar) y queda en el registro.
-- El registro de uso de *Usuarios → Acceso de Claude* muestra las herramientas usadas, los accesos denegados y los cambios de permisos.
+- El registro de uso de *WP Connect → Acceso de Claude* muestra las herramientas usadas, los accesos denegados y los cambios de permisos.
 - `/wp-json/mcp/mcp-adapter-default-server` da 404 (servidor por defecto desactivado), salvo con `wp_connect_mcp_keep_default_server`.
 - `list-categories` devuelve IDs utilizables; `get-current-user` confirma el usuario y rol antes de las pruebas; `get-template-status` no devuelve contenido de Elementor y detecta una plantilla de Archivo con `include/archive` o con condiciones de categoría (`exists: true`), y lista en `templates` las que no cubren el blog.
 - `create-post` y `update-post` responden sin `content` y con `content_hash` igual al MD5 del contenido enviado (si el agente lo copió de un fichero, sin su salto de línea final); con `return_content: true`, con el contenido.
@@ -439,6 +439,9 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 - Página de conexión: sin marcar la casilla no crea nada; con un Editor o Administrador muestra el aviso; el texto no contiene la contraseña. Pegado en Claude Code, guarda la conexión y la sesión nueva dice el usuario correcto; pegado otra vez (código gastado) o pasados 10 minutos, `ERROR` sin guardar nada; con una conexión ya existente, `YA_EXISTE` sin gastar el código. `Renovar` cambia la fecha de «Caduca»; `Revocar` corta la conexión (401 en el MCP). Con `wp_connect_mcp_connection_days` a 1 y la fecha vencida, el MCP da 401 `wp_connect_mcp_connection_expired`.
 - `prepare-content`: el `curl` de la respuesta envía el HTML (HTTP 201, `content_hash` igual a `md5sum`); `create-post` con `content_ref` crea la entrada con el mismo `content_hash`; repetido el envío, `wp_connect_mcp_upload_link_invalid`; `content_ref` de otro usuario o pasada 1 hora, `wp_connect_mcp_content_ref_invalid`; junto a `content`, error.
 - `update-media` con `language` de un idioma sin versión de la imagen (WPML Media Translation activo): responde `created: true`, la versión aparece conectada en *WPML → Traducción de medios* con el `alt` enviado, apunta al mismo archivo y WPML no crea copias de más.
+- Menú **WP Connect** (0.5.7): un Autor ve solo «Conectar con Claude»; un administrador ve también «Acceso de Claude». Los enlaces antiguos `tools.php?page=wp-connect-mcp` y `users.php?page=wp-connect-mcp-access` llevan a las páginas nuevas.
+- Texto de conexión en Windows sin Git Bash (0.5.7): Claude Code ejecuta el bloque de PowerShell y responde `OK`, `YA_EXISTE` o `ERROR` como el de Bash, sin mostrar la credencial. Con Git Bash, el de Bash.
+- `prepare-upload` y `prepare-content` en PowerShell (0.5.7): el comando de `curl_powershell` sube el archivo igual que el de `curl` (HTTP 201 y la misma huella).
 - Funciona junto a otros plugins que usan el adapter MCP (Novamira).
 
 ### Problemas habituales
@@ -446,11 +449,11 @@ Los resultados de cada ronda de pruebas se anotan en [ESTADO.md](ESTADO.md).
 | Síntoma | Causa probable |
 |---|---|
 | `404` / `rest_no_route` | Plugin inactivo o WordPress anterior a 6.9 (sale un aviso en el escritorio). |
-| `403` al abrir sesión (`initialize`) | El usuario no tiene ningún paquete en *Usuarios → Acceso de Claude*, o la contraseña se creó a mano en el perfil en lugar de desde *Herramientas → Conectar con Claude*. |
+| `403` al abrir sesión (`initialize`) | El usuario no tiene ningún paquete en *WP Connect → Acceso de Claude*, o la contraseña se creó a mano en el perfil en lugar de desde *WP Connect → Conectar con Claude*. |
 | `403` `wp_connect_mcp_password_scope` | Es lo esperado: la contraseña de la conexión solo vale para el MCP, no para `wp/v2`. |
 | «Se ha alcanzado el máximo de N usos por hora» | Límite por hora de esa herramienta. Esperar o cambiarlo con `wp_connect_mcp_rate_limits`. |
-| `401` `incorrect_password` | La contraseña de la conexión no vale: se ha revocado o es de otro sitio. Crear otra conexión desde *Herramientas → Conectar con Claude*. |
-| `401` `wp_connect_mcp_connection_expired` | La conexión ha caducado. Renovarla o crear otra desde *Herramientas → Conectar con Claude*. |
+| `401` `incorrect_password` | La contraseña de la conexión no vale: se ha revocado o es de otro sitio. Crear otra conexión desde *WP Connect → Conectar con Claude*. |
+| `401` `wp_connect_mcp_connection_expired` | La conexión ha caducado. Renovarla o crear otra desde *WP Connect → Conectar con Claude*. |
 | `401` `invalid_username` | El usuario no existe en ese sitio. |
 | `401` sin código de WordPress | El servidor no pasa la cabecera `Authorization` a PHP (Apache con FastCGI). |
 | `curl: (23) Failure writing output` | Falla el comando que va detrás de la tubería (por ejemplo, `jq` no instalado). Usar las líneas con `php -r`. |
@@ -477,11 +480,11 @@ El estado del proyecto, los pendientes, las decisiones y el historial de pruebas
 Código propio en `includes/` (PSR-4 `WpConnectMcp\`):
 
 - `Plugin.php`: registra la categoría, las abilities, el servidor MCP, los filtros de seguridad y, en el escritorio, las páginas de conexión y de acceso.
-- `Admin/ConnectPage.php`: página *Herramientas → Conectar con Claude* (texto para Claude Code con el código de un solo uso; lista de conexiones con «Renovar» y «Revocar»).
+- `Admin/ConnectPage.php`: página *WP Connect → Conectar con Claude* (texto para Claude Code con el código de un solo uso; lista de conexiones con «Renovar» y «Revocar»).
 - `Admin/ConnectCode.php`: código de conexión y ruta `/connect` que lo canjea por la conexión.
 - `Security/Connections.php`: caducidad, renovación y revocación de las conexiones.
 - `Support/UploadLink.php`: enlaces de un solo uso de `prepare-upload` y `prepare-content`.
-- `Admin/GrantsPage.php`: página *Usuarios → Acceso de Claude* (paquetes por usuario y registro de uso).
+- `Admin/GrantsPage.php`: página *WP Connect → Acceso de Claude* (paquetes por usuario y registro de uso).
 - `Security/Grants.php`: paquetes (`PACKAGES`), paquetes de cada usuario, revocación y migración a 0.3.0. **Cada ability nueva debe entrar en un paquete.**
 - `Security/Guard.php`: envuelve cada ability (`Guard::protect()`): paquete y límite por hora antes del permiso propio, registro tras ejecutarla; filtra `tools/list` y da acceso al transporte.
 - `Security/ApplicationPasswordScope.php`: limita las contraseñas del plugin a la ruta del MCP.

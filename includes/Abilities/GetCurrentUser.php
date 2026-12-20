@@ -42,7 +42,7 @@ final class GetCurrentUser
                     'password_scope' => ['type' => 'string', 'enum' => ['mcp'], 'description' => 'La contraseña de la conexión solo vale para este MCP, y el usuario no puede usar la API de WordPress con otras credenciales.'],
                     'connection' => [
                         'type' => 'object',
-                        'description' => 'Caducidad de la conexión usada en esta llamada. Al caducar, el MCP responde 401 wp_connect_mcp_connection_expired; se renueva en Herramientas → Conectar con Claude.',
+                        'description' => 'Caducidad de la conexión usada en esta llamada. Al caducar, el MCP responde 401 wp_connect_mcp_connection_expired; se renueva en WP Connect → Conectar con Claude.',
                         'properties' => [
                             'expires' => ['type' => 'boolean'],
                             'expires_at' => ['type' => ['string', 'null'], 'description' => 'Fecha de caducidad (ISO 8601, UTC) o null si no caduca.'],
