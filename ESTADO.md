@@ -4,7 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.5.7 (20/12/2026, commit `2420267` en `main` sin tag ni push y zip `wp-connect-mcp-0.5.7.zip`, sin subir a ningún sitio): puntos 39 y 40 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (añadidos en su 0.8.0, 18/12/2026; solo leído) y menú propio, a petición de Adrián («Haz todo» tras el análisis):**
+- **Versión 0.5.7 (20/12/2026, commit `2420267` en `main`, con push y sin tag, y zip `wp-connect-mcp-0.5.7.zip`, sin subir a ningún sitio): puntos 39 y 40 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (añadidos en su 0.8.0, 18/12/2026; solo leído) y menú propio, a petición de Adrián («Haz todo» tras el análisis):**
   - menú **WP Connect** en el escritorio, con «Conectar con Claude» (`edit_posts`) y «Acceso de Claude» (`promote_users`). Los enlaces antiguos de *Herramientas* y *Usuarios* redirigen a los nuevos (`ConnectPage::redirectOldUrls()`), y los mensajes dicen *WP Connect → …*;
   - el texto de conexión trae dos bloques, Bash y PowerShell (punto 39). El de PowerShell sigue el `scripts/conectar.ps1` de post-create y es compatible con Windows PowerShell 5.1: `curl.exe`, el JSON en un archivo temporal y la credencial por la entrada estándar;
   - `curl_powershell` en `prepare-upload` y `prepare-content` (punto 40).
@@ -397,6 +397,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 - Texto de conexión con los bloques de Bash y PowerShell; `UploadLink::curlPowerShell()` y `curl_powershell` en las dos abilities; versión 0.5.7.
 - `php -l` sin errores. Simulación (`gen.php` en el scratchpad): 20 de 20. Bloque de Bash contra `php -S` y un `claude` simulado: 12 de 12, sin la credencial en la salida. Después, con permiso de Adrián, PowerShell 7.4.6 descargado en el scratchpad: el bloque de PowerShell, 12 de 12 con Legacy y 12 de 12 sin él.
 - Commit `2420267` y zip `wp-connect-mcp-0.5.7.zip` (427 ficheros, generado con el árbol limpio), a petición de Adrián.
+- Push a `origin/main` (`cd18345..5ea5ba3`), tras cambiar el remoto de HTTPS a SSH (`git@github.com:adrianvicoh/wp-connect-mcp.git`), que pedía usuario y contraseña.
 
 ### 11/12/2026 (0.5.6)
 
