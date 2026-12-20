@@ -4,7 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.5.8 (20/12/2026, sin commit ni zip, sin subir a ningún sitio): los administradores tienen todos los paquetes por defecto**, a petición de Adrián («cuando entro directamente como admin, no puedo conectarme con Claude, tengo que pasar por accesos»). `Grants::usesAdminDefault()`: un usuario con `manage_options` (o superadministrador) sin el meta de paquetes guardado tiene los ocho; al guardar los suyos en *Acceso de Claude* (también ninguno), valen los guardados. Filtro `wp_connect_mcp_admin_all_packages` para desactivarlo. *Acceso de Claude* lo dice en la página y en «Último cambio». **Probado fuera de WordPress:** `php -l` y simulación con funciones sustituidas (10 de 10). Sin probar en el sitio. El informe de seguridad (0.4.7) no lo refleja.
+- **Versión 0.5.8 (20/12/2026, commit `d398d5f` en `main`, con push y sin tag, y zip `wp-connect-mcp-0.5.8.zip`, sin subir a ningún sitio): los administradores tienen todos los paquetes por defecto**, a petición de Adrián («cuando entro directamente como admin, no puedo conectarme con Claude, tengo que pasar por accesos»). `Grants::usesAdminDefault()`: un usuario con `manage_options` (o superadministrador) sin el meta de paquetes guardado tiene los ocho; al guardar los suyos en *Acceso de Claude* (también ninguno), valen los guardados. Filtro `wp_connect_mcp_admin_all_packages` para desactivarlo. *Acceso de Claude* lo dice en la página y en «Último cambio». **Probado fuera de WordPress:** `php -l` y simulación con funciones sustituidas (10 de 10). Sin probar en el sitio. El informe de seguridad (0.4.7) no lo refleja.
 - **Versión 0.5.7 (20/12/2026, commit `2420267` en `main`, con push y sin tag, y zip `wp-connect-mcp-0.5.7.zip`, sin subir a ningún sitio): puntos 39 y 40 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (añadidos en su 0.8.0, 18/12/2026; solo leído) y menú propio, a petición de Adrián («Haz todo» tras el análisis):**
   - menú **WP Connect** en el escritorio, con «Conectar con Claude» (`edit_posts`) y «Acceso de Claude» (`promote_users`). Los enlaces antiguos de *Herramientas* y *Usuarios* redirigen a los nuevos (`ConnectPage::redirectOldUrls()`), y los mensajes dicen *WP Connect → …*;
   - el texto de conexión trae dos bloques, Bash y PowerShell (punto 39). El de PowerShell sigue el `scripts/conectar.ps1` de post-create y es compatible con Windows PowerShell 5.1: `curl.exe`, el JSON en un archivo temporal y la credencial por la entrada estándar;
@@ -397,6 +397,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 - A petición de Adrián: `Grants::usesAdminDefault()` y `packagesOf()` dan todos los paquetes a un administrador sin paquetes guardados; texto y «Último cambio» en `GrantsPage`; versión 0.5.8; CHANGELOG, README (paquetes, «Dar y quitar acceso», seguridad) y AGENTS.
 - `php -l` sin errores. Simulación (`t058/t.php` en el scratchpad): 10 de 10 (admin sin guardar, Autor, inexistente, guardar lo mismo no guarda, admin con uno y con ninguno guardado, filtro, otro admin).
+- Commit `d398d5f`, zip `wp-connect-mcp-0.5.8.zip` (427 ficheros, árbol limpio) y push a `origin/main`, a petición de Adrián.
 
 ### 20/12/2026 (0.5.7)
 
