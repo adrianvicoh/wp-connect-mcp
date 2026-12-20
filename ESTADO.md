@@ -4,6 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
+- **Versión 0.5.8 (20/12/2026, sin commit ni zip, sin subir a ningún sitio): los administradores tienen todos los paquetes por defecto**, a petición de Adrián («cuando entro directamente como admin, no puedo conectarme con Claude, tengo que pasar por accesos»). `Grants::usesAdminDefault()`: un usuario con `manage_options` (o superadministrador) sin el meta de paquetes guardado tiene los ocho; al guardar los suyos en *Acceso de Claude* (también ninguno), valen los guardados. Filtro `wp_connect_mcp_admin_all_packages` para desactivarlo. *Acceso de Claude* lo dice en la página y en «Último cambio». **Probado fuera de WordPress:** `php -l` y simulación con funciones sustituidas (10 de 10). Sin probar en el sitio. El informe de seguridad (0.4.7) no lo refleja.
 - **Versión 0.5.7 (20/12/2026, commit `2420267` en `main`, con push y sin tag, y zip `wp-connect-mcp-0.5.7.zip`, sin subir a ningún sitio): puntos 39 y 40 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (añadidos en su 0.8.0, 18/12/2026; solo leído) y menú propio, a petición de Adrián («Haz todo» tras el análisis):**
   - menú **WP Connect** en el escritorio, con «Conectar con Claude» (`edit_posts`) y «Acceso de Claude» (`promote_users`). Los enlaces antiguos de *Herramientas* y *Usuarios* redirigen a los nuevos (`ConnectPage::redirectOldUrls()`), y los mensajes dicen *WP Connect → …*;
   - el texto de conexión trae dos bloques, Bash y PowerShell (punto 39). El de PowerShell sigue el `scripts/conectar.ps1` de post-create y es compatible con Windows PowerShell 5.1: `curl.exe`, el JSON en un archivo temporal y la credencial por la entrada estándar;
@@ -96,6 +97,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 ### Subir y probar en el sitio de pruebas
 
+- [ ] **0.5.8**: en el sitio, con un administrador sin paquetes guardados, que *Conectar con Claude* ofrece el botón y la conexión ve las 21 herramientas; que *Acceso de Claude* lo marca todo y dice «Todos, por ser administrador»; que al quitarle paquetes se respetan, y que un Autor sigue sin acceso. Decidir si el informe de seguridad se actualiza (cambia quién tiene acceso por defecto).
 - [ ] **0.5.7** (sin cambios en `vendor/`): el bloque de PowerShell ya pasa los 9 casos con `pwsh` en Linux (Legacy y normal); falta, si se puede, en un Windows real sin Git Bash. En el sitio: el menú *WP Connect* con un Autor (solo «Conectar con Claude») y con un administrador (también «Acceso de Claude»), y que los enlaces antiguos redirigen. Comprobar que `curl_powershell` sube igual que `curl`.
 - [ ] **0.5.6** (zip `wp-connect-mcp-0.5.6.zip`, incluye la 0.5.5 y la 0.5.4; sin cambios en `vendor/`). Con un Autor y la lista de comprobación del README:
   - `find-media` con y sin *Medios compartidos*;
@@ -319,6 +321,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 | Fecha | Decisión | Motivo |
 |---|---|---|
+| 20/12/2026 | 0.5.8, a petición de Adrián: los administradores (`manage_options`) tienen todos los paquetes mientras nadie guarde los suyos; desactivable con `wp_connect_mcp_admin_all_packages`. Sustituye, solo para administradores, a «nadie tiene acceso por defecto» | Un administrador no podía conectarse sin pasar antes por *Acceso de Claude* y marcarse los paquetes. Ya controla el sitio y queda fuera del bloqueo de la API desde la 0.5.2, así que no gana nada que no tuviera; guardar sus paquetes (también ninguno) sigue mandando |
 | 20/12/2026 | 0.5.7, a petición de Adrián: menú propio *WP Connect* con las dos páginas; los puntos 39 y 40 de post-create (bloque PowerShell en el texto de conexión y `curl_powershell`) | Encontrar el plugin más fácilmente que en *Herramientas* y *Usuarios*. Conectar y subir archivos desde Windows sin Git Bash sin instalar nada: el plugin de posts ya no usa Python ni Node. El bloque de PowerShell copia el `conectar.ps1` de post-create, que ya resolvía las comillas de Windows PowerShell 5.1 |
 | 11/12/2026 | 0.5.6: el aviso por correo, con casilla por usuario y desactivado por defecto; las direcciones se conservan al desactivarlo. La versión 0.6.0 se renumera como 0.5.5. A petición de Adrián | Que no se envíe ningún correo sin que alguien lo active expresamente |
 | 11/12/2026 | 0.5.5, puntos 36 a 38, a petición de Adrián: `find-media` en *Escribir* (solo las propias) y en el paquete nuevo *Medios compartidos* (también las de otros y `featured_image` ajena); sin editar imágenes ajenas con `update-media`; sin `trash-media`, sino `check_usage` en `find-media`; el aviso de publicación, ajustado en la página y no como herramienta | Usar imágenes subidas a mano sin dar más permisos de los que da la biblioteca de *Medios* del escritorio. El `alt` de una imagen ajena saldría en todas las páginas que la usan. Sin `MEDIA_TRASH`, enviar un medio a la papelera lo borra definitivamente. Que el agente no pueda cambiar a quién se envían correos |
@@ -389,6 +392,11 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 | 26/10/2026 | Las entradas publicadas se pueden editar, pero no cambiar su estado ni su fecha | Decisión provisional, pendiente de revisar |
 
 ## Historial
+
+### 20/12/2026 (0.5.8)
+
+- A petición de Adrián: `Grants::usesAdminDefault()` y `packagesOf()` dan todos los paquetes a un administrador sin paquetes guardados; texto y «Último cambio» en `GrantsPage`; versión 0.5.8; CHANGELOG, README (paquetes, «Dar y quitar acceso», seguridad) y AGENTS.
+- `php -l` sin errores. Simulación (`t058/t.php` en el scratchpad): 10 de 10 (admin sin guardar, Autor, inexistente, guardar lo mismo no guarda, admin con uno y con ninguno guardado, filtro, otro admin).
 
 ### 20/12/2026 (0.5.7)
 

@@ -2,6 +2,11 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.8 (sin publicar)
+
+- **Los administradores tienen todos los paquetes por defecto**, a petición de Adrián: un usuario con `manage_options` (o superadministrador en multisitio) al que nadie ha asignado paquetes puede conectarse desde *WP Connect → Conectar con Claude* sin pasar antes por *Acceso de Claude*. En cuanto se guardan sus paquetes en *Acceso de Claude* (también ninguno), valen los guardados. *Acceso de Claude* lo indica en «Último cambio». Se desactiva con `add_filter('wp_connect_mcp_admin_all_packages', '__return_false');`.
+- No cambia nada para los demás roles, que siguen sin acceso por defecto. Los administradores ya quedaban fuera del bloqueo de la API (0.5.2), así que sus contraseñas creadas a mano, XML-RPC y Novamira siguen funcionando.
+
 ## 0.5.7 (sin publicar)
 
 Puntos 39 y 40 de los requisitos del plugin de posts (su 0.8.0, 18/12/2026: sin Python ni Node, también en Windows sin Git Bash) y un menú propio, a petición de Adrián.

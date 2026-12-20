@@ -126,9 +126,37 @@ final class Grants
      */
     public static function packagesOf(int $userId): array
     {
+        if (self::usesAdminDefault($userId)) {
+            return array_keys(self::PACKAGES);
+        }
+
         $saved = get_user_meta($userId, self::META, true);
 
         return array_values(array_intersect(array_keys(self::PACKAGES), is_array($saved) ? $saved : []));
+    }
+
+    /**
+     * Desde la 0.5.8, un administrador al que nadie ha asignado paquetes los tiene todos, para que pueda
+     * conectarse sin pasar antes por «Acceso de Claude». En cuanto se guardan sus paquetes (también ninguno),
+     * valen los guardados. Se desactiva con el filtro `wp_connect_mcp_admin_all_packages`.
+     *
+     * Se llama también mientras WordPress autentica la contraseña de aplicación: como en
+     * ApplicationPasswordScope::isExempt(), se leen las capacidades del rol guardadas en el usuario, sin user_can().
+     */
+    public static function usesAdminDefault(int $userId): bool
+    {
+        if ($userId <= 0 || metadata_exists('user', $userId, self::META)) {
+            return false;
+        }
+
+        $user = get_userdata($userId);
+        if (!$user instanceof \WP_User) {
+            return false;
+        }
+
+        $admin = !empty($user->allcaps['manage_options']) || (is_multisite() && is_super_admin($userId));
+
+        return $admin && (bool) apply_filters('wp_connect_mcp_admin_all_packages', true, $user);
     }
 
     public static function hasAny(int $userId): bool

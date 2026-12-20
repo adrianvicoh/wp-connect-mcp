@@ -64,6 +64,7 @@ final class GrantsPage
         }
 
         echo '<p>' . esc_html__('Elige qué paquetes de herramientas puede usar Claude con cada usuario. Sin ningún paquete, el usuario no puede crear la conexión ni usar las que ya tenga. Claude solo actúa sobre contenido del propio usuario y dentro de lo que permite su rol.', 'wp-connect-mcp') . '</p>';
+        echo '<p>' . esc_html__('Los administradores tienen todos los paquetes mientras nadie cambie los suyos aquí: pueden conectarse sin pasar antes por esta página. Al guardar otros paquetes para un administrador, valen los guardados.', 'wp-connect-mcp') . '</p>';
         echo '<p>' . esc_html__('Al quitar todos los paquetes a un usuario, se revocan también sus conexiones con Claude.', 'wp-connect-mcp') . '</p>';
         echo '<div class="notice notice-warning inline"><p>' . esc_html__('Un usuario con algún paquete solo puede usar la API de WordPress a través de la conexión con Claude: dejan de funcionar sus contraseñas de aplicación creadas a mano (y las aplicaciones que las usen, como la app móvil de WordPress) y XML-RPC. Puede seguir entrando en el escritorio. Si otra integración necesita la API, usa otro usuario para ella. Los administradores quedan fuera de esta limitación: pueden usar a la vez otras integraciones, como Novamira.', 'wp-connect-mcp') . '</p></div>';
 
@@ -221,6 +222,10 @@ final class GrantsPage
 
     private static function changedLabel(int $userId): string
     {
+        if (Grants::usesAdminDefault($userId)) {
+            return __('Todos, por ser administrador (sin cambios guardados)', 'wp-connect-mcp');
+        }
+
         $changed = get_user_meta($userId, Grants::CHANGED_META, true);
         if (!is_array($changed) || empty($changed['at'])) {
             return '—';
