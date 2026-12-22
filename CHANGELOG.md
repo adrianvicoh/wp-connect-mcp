@@ -2,6 +2,11 @@
 
 Cambios por versión publicada. El día a día (pruebas, decisiones, pendientes) está en [ESTADO.md](ESTADO.md).
 
+## 0.5.9 (sin publicar)
+
+- **El comando de conexión ya no dice «no tienes acceso» ante cualquier 403**, en Bash y en PowerShell. Solo lo dice si la respuesta es la del plugin (`wp_connect_mcp_no_access`); con `wp_connect_mcp_passwords_unavailable` avisa de las contraseñas de aplicación; cualquier otro 403 (nginx, hosting, cortafuegos o plugin de seguridad) se presenta como un bloqueo del servidor y pide permitir la API REST del plugin. Visto el 21/12/2026 en un sitio de cliente.
+- **`update-post` pasa de 120 a 400 usos por hora**, para cambiar las imágenes de un lote grande o con traducciones sin esperar. Los demás límites no cambian.
+
 ## 0.5.8 (sin publicar)
 
 - **Los administradores tienen todos los paquetes por defecto**, a petición de Adrián: un usuario con `manage_options` (o superadministrador en multisitio) al que nadie ha asignado paquetes puede conectarse desde *WP Connect → Conectar con Claude* sin pasar antes por *Acceso de Claude*. En cuanto se guardan sus paquetes en *Acceso de Claude* (también ninguno), valen los guardados. *Acceso de Claude* lo indica en «Último cambio». Se desactiva con `add_filter('wp_connect_mcp_admin_all_packages', '__return_false');`.

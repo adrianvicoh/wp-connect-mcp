@@ -34,7 +34,7 @@ final class Guard
     private const RATE_LIMITS = [
         CreatePost::NAME => 200,
         CreateTranslation::NAME => 200,
-        UpdatePost::NAME => 120,
+        UpdatePost::NAME => 400,
         SchedulePosts::NAME => 120,
         UploadMedia::NAME => 60,
         PrepareUpload::NAME => 400,

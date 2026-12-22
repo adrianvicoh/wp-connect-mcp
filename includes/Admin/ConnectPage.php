@@ -68,7 +68,12 @@ case "$STATUS" in
   200) ;;
   000) fallo "No se puede conectar con el sitio. Revisa la conexión a internet." ;;
   401) fallo "El código ya se ha usado o ha caducado (dura 10 minutos). Crea otra conexión en la página." ;;
-  403) fallo "Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en WP Connect → Acceso de Claude." ;;
+  403)
+    case "$RESP" in
+      *'"wp_connect_mcp_no_access"'*) fallo "Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en WP Connect → Acceso de Claude." ;;
+      *'"wp_connect_mcp_passwords_unavailable"'*) fallo "Las contraseñas de aplicación no están disponibles para tu usuario en este sitio. Pide ayuda a soporte técnico." ;;
+      *) fallo "El servidor del sitio ha bloqueado la petición (403), no WP Connect MCP: no es un problema de tus permisos. Puede ser un cortafuegos, el hosting o un plugin de seguridad. Pide a soporte técnico que permita la API REST de WP Connect MCP." ;;
+    esac ;;
   404) fallo "El sitio no tiene activa esta versión de WP Connect MCP. Pide a soporte técnico que la actualice." ;;
   *) fallo "El sitio ha respondido con un error ($STATUS). Pide ayuda a soporte técnico y diles este número." ;;
 esac
@@ -112,7 +117,11 @@ try {
     '000' { fallo 'No se puede conectar con el sitio. Revisa la conexión a internet.' }
     '' { fallo 'No se puede conectar con el sitio. Revisa la conexión a internet.' }
     '401' { fallo 'El código ya se ha usado o ha caducado (dura 10 minutos). Crea otra conexión en la página.' }
-    '403' { fallo 'Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en WP Connect → Acceso de Claude.' }
+    '403' {
+      if ($body.Contains('"wp_connect_mcp_no_access"')) { fallo 'Tu usuario no tiene acceso a Claude en este sitio. Pide a un administrador que te lo dé en WP Connect → Acceso de Claude.' }
+      if ($body.Contains('"wp_connect_mcp_passwords_unavailable"')) { fallo 'Las contraseñas de aplicación no están disponibles para tu usuario en este sitio. Pide ayuda a soporte técnico.' }
+      fallo 'El servidor del sitio ha bloqueado la petición (403), no WP Connect MCP: no es un problema de tus permisos. Puede ser un cortafuegos, el hosting o un plugin de seguridad. Pide a soporte técnico que permita la API REST de WP Connect MCP.'
+    }
     '404' { fallo 'El sitio no tiene activa esta versión de WP Connect MCP. Pide a soporte técnico que la actualice.' }
     default { fallo ('El sitio ha respondido con un error (' + $status + '). Pide ayuda a soporte técnico y diles este número.') }
   }
