@@ -4,7 +4,7 @@ Registro vivo de cómo se construye y prueba el plugin. Se actualiza en cada pas
 
 ## Situación actual
 
-- **Versión 0.5.9 (22/12/2026, en `main`, sin push ni zip): mensaje del 403 y límite de `update-post`**, a petición de Adrián. El comando de conexión solo dice «no tiene acceso» si la respuesta es `wp_connect_mcp_no_access`; distingue las contraseñas de aplicación y presenta cualquier otro 403 como bloqueo del servidor. `update-post` pasa de 120 a 400 por hora. **Probado fuera de WordPress** (ver la tabla); falta el sitio y un Windows real.
+- **Versión 0.5.9 (22/12/2026, commit `dc0a298` en `main`, sin push ni tag, y zip `wp-connect-mcp-0.5.9.zip`, sin subir a ningún sitio): mensaje del 403 y límite de `update-post`**, a petición de Adrián. El comando de conexión solo dice «no tiene acceso» si la respuesta es `wp_connect_mcp_no_access`; distingue las contraseñas de aplicación y presenta cualquier otro 403 como bloqueo del servidor. `update-post` pasa de 120 a 400 por hora. **Probado fuera de WordPress** (ver la tabla); falta el sitio y un Windows real.
 - **Revisión de requisitos de `post-create-wwwarcelona` (22/12/2026, hasta su 0.8.7):** no hay peticiones nuevas. Su novena prueba (20 a 22/12, sitio de pruebas, 0.5.8, administrador; según su informe) usó `prepare-content` en 60 entradas, `prepare-upload` en 120 imágenes y `schedule-posts` en 6 llamadas, sin fallos. Siguen abiertos sus puntos 7, 14, 32 y 38.
 - **Versión 0.5.8 (20/12/2026, commit `d398d5f` en `main`, con push y sin tag, y zip `wp-connect-mcp-0.5.8.zip`, sin subir a ningún sitio): los administradores tienen todos los paquetes por defecto**, a petición de Adrián («cuando entro directamente como admin, no puedo conectarme con Claude, tengo que pasar por accesos»). `Grants::usesAdminDefault()`: un usuario con `manage_options` (o superadministrador) sin el meta de paquetes guardado tiene los ocho; al guardar los suyos en *Acceso de Claude* (también ninguno), valen los guardados. Filtro `wp_connect_mcp_admin_all_packages` para desactivarlo. *Acceso de Claude* lo dice en la página y en «Último cambio». **Probado fuera de WordPress:** `php -l` y simulación con funciones sustituidas (10 de 10). Sin probar en el sitio. El informe de seguridad (0.4.7) no lo refleja.
 - **Versión 0.5.7 (20/12/2026, commit `2420267` en `main`, con push y sin tag, y zip `wp-connect-mcp-0.5.7.zip`, sin subir a ningún sitio): puntos 39 y 40 de `../post-create-wwwarcelona/docs/requisitos-wp-connect-mcp.md` (añadidos en su 0.8.0, 18/12/2026; solo leído) y menú propio, a petición de Adrián («Haz todo» tras el análisis):**
@@ -99,7 +99,7 @@ Ordenada el 17/11/2026: los pendientes abiertos, agrupados y sin duplicados; lo 
 
 ### Subir y probar en el sitio de pruebas
 
-- [ ] **0.5.9** (22/12/2026, sin zip): en el sitio, que el comando de conexión sigue funcionando y que un 403 del servidor sale como bloqueo y no como falta de acceso.
+- [ ] **0.5.9** (zip `wp-connect-mcp-0.5.9.zip`): en el sitio, que el comando de conexión sigue funcionando y que un 403 del servidor sale como bloqueo y no como falta de acceso.
 
 - [ ] **0.5.8**: en el sitio, con un administrador sin paquetes guardados, que *Conectar con Claude* ofrece el botón y la conexión ve las 21 herramientas; que *Acceso de Claude* lo marca todo y dice «Todos, por ser administrador»; que al quitarle paquetes se respetan, y que un Autor sigue sin acceso. Decidir si el informe de seguridad se actualiza (cambia quién tiene acceso por defecto).
 - [ ] **0.5.7** (sin cambios en `vendor/`): el bloque de PowerShell ya pasa los 9 casos con `pwsh` en Linux (Legacy y normal); falta, si se puede, en un Windows real sin Git Bash. En el sitio: el menú *WP Connect* con un Autor (solo «Conectar con Claude») y con un administrador (también «Acceso de Claude»), y que los enlaces antiguos redirigen. Comprobar que `curl_powershell` sube igual que `curl`.
@@ -403,6 +403,7 @@ Usuarios de prueba con Application Password: `test-mcp-1` (ID 7, Autor, conexió
 
 - Revisados los requisitos de `post-create-wwwarcelona` (hasta la 0.8.7): sin peticiones nuevas.
 - A petición de Adrián, versión 0.5.9: el 403 del comando de conexión y `update-post` a 400 por hora; CHANGELOG, README y AGENTS.
+- Commit `dc0a298` en `main` (sin push) y zip `wp-connect-mcp-0.5.9.zip` en la raíz; borrado el de la 0.5.8.
 
 ### 21/12/2026
 
